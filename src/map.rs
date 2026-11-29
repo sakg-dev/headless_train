@@ -1,8 +1,6 @@
 use crate::config::*;
 use crate::utils;
-use crossterm::{
-    terminal
-};
+use crossterm::terminal;
 use downloader::{Download, downloader::Builder, Error as Dl_Error};
 use std::{
     path::{Path, PathBuf},
@@ -10,7 +8,7 @@ use std::{
     env
 };
 use mvt_reader::{Reader, feature::{Feature}};
-use geo_types::{geometry::{Line}};
+use geo_types::{geometry::{Line, Coord}};
 
 pub fn init() {
     // TODO: Rn working for specific lon/lat, but once it works, try with other
@@ -44,6 +42,12 @@ pub struct Map {
 struct Tile {
     pos: TileGridPos,
     features: Vec<Feature>
+}
+
+#[derive(Debug)]
+struct LineInTerminal {
+    start: (u32, u32), // x_col, y_row
+    end: (u32, u32)
 }
 
 #[derive(Debug)]
@@ -152,7 +156,7 @@ impl Map {
             match file_res {
                 Ok(_) => (),
                 Err(e) => match e {
-                    Dl_Error::Download(d_s) => eprintln!("!Alert: The tile file already exists: {}", d_s.file_name.into_string().unwrap()),
+                    Dl_Error::Download(_d_s) => (), // TODO: eprintln!("!Alert: The tile file already exists: {}", d_s.file_name.into_string().unwrap()),
                     _ => panic!("Unable to download the tile file")
                 }
             }
@@ -241,6 +245,28 @@ impl Renderer {
         return (left_pos, top_pos)
     }
 
+    fn polygon_line_internal_tile_coord_to_terminal_coord(&self, start: Coord<f32>, end: Coord<f32>, extent_to_pixel_ratio: f32, col_to_pixel_ratio: f32, row_to_pixel_ratio: f32) -> LineInTerminal {
+        // Coords: 4160 - max, -64 - min
+
+        // in one polygon the start of a line is end of prev and the start
+        // of first line will be end of last line forming a closed loop
+        let start_x_pixel = start.x*extent_to_pixel_ratio; 
+        let start_y_pixel = start.y*extent_to_pixel_ratio;
+        let end_x_pixel = end.x*extent_to_pixel_ratio; 
+        let end_y_pixel = end.y*extent_to_pixel_ratio;
+        
+        let start_x_col = (start_x_pixel*col_to_pixel_ratio) as u32;
+        let start_y_row = (start_y_pixel*row_to_pixel_ratio) as u32;
+        let end_x_col = (end_x_pixel*col_to_pixel_ratio) as u32;
+        let end_y_row = (end_y_pixel*row_to_pixel_ratio) as u32;
+
+        let line_struct = LineInTerminal {
+            start: (start_x_col, start_y_row),
+            end: (end_x_col, end_y_row),
+        };
+        line_struct
+    }
+
     fn render_visible_tiles(&self, visible_tiles: Vec<Tile>, center_tile_pos: &TileGridAccuratePos) {
         // let mut stdout = io::stdout();
         // terminal::enable_raw_mode();
@@ -252,8 +278,10 @@ impl Renderer {
         };
         let half_width = (self.width / 2) as f32;
         let half_height = (self.height / 2) as f32;
+        let tile_extent = TILE_EXTENT as f32;
+        let pixel_scale = PIXEL_SCALE as f32;
 
-        // let visible_tiles = vec!(&visible_tiles[1]); // TEMP
+        let visible_tiles = vec!(&visible_tiles[1]); // TEMP
         for visible_tile in visible_tiles {
             let Tile {pos, features} = visible_tile;
             let (_left_pos, _top_pos) = self.calculate_stuff_on_each_visible_tile(&pos, &non_acc_center_tile_pos, &center_tile_pos, half_width, half_height);
@@ -264,58 +292,62 @@ impl Renderer {
              * "extent" in mvt: it means the internal coordinate system of the tile in which its
              * x and y divides itself in 4096 chunks, top left is 0,0 and bottom right is 4096, 4096
              */
-            // let extent_to_pixel_ratio = PIXEL_SCALE as f32 / 4096.0;
-            // let col_to_pixel_ratio:f32 = self.cols as f32/self.width as f32;
-            // let row_to_pixel_ratio = self.rows as f32/self.height as f32;
+            let extent_to_pixel_ratio = pixel_scale / tile_extent;
+            let col_to_pixel_ratio:f32 = self.cols as f32/self.width as f32;
+            let row_to_pixel_ratio = self.rows as f32/self.height as f32;
 
-            // let features = vec!(<Feature as Clone>::clone(&features[0]), <Feature as Clone>::clone(&features[1])); // TEMP
+            let features = vec!(<Feature as Clone>::clone(&features[0]), <Feature as Clone>::clone(&features[1])); // TEMP
             for feature in features {
                 match feature.geometry {
                     geo_types::Geometry::MultiPolygon(multi_polygon) => {
                         for polygon in multi_polygon.iter() {
-                            // println!("{:?}", polygon.num_rings());
                             let rings = polygon.clone().into_inner();
                             let exterior_ring = rings.0;
                             let interior_rings = rings.1;
                             if interior_rings.len() > 0 {
                                 continue // TODO: handle it later
                             }
-                            // println!("{:?}", exterior_ring);
-                            // let render_buf = vec!();
+
+                            let mut lines = vec!();
                             for line in exterior_ring.lines() {
                                 let Line {start, end} = line;
-                                if ((start.x < 0.0) | (end.x > 4096.0)) | ((start.y < 0.0) | (end.y > 4096.0)) {
+                                if ((start.x < 0.0) | (end.x > tile_extent)) | ((start.y < 0.0) | (end.y > tile_extent)) {
                                     continue // TODO: handle buffer thing later
                                 }
-                                // 4096/256 = 16 units/pixel
-                                // in one polygon the start of a line is end of prev and the start
-                                // of first line will be end of last line forming a closed loop
-                                // let start_x_pixel = start.x*extent_to_pixel_ratio; 
-                                // let start_y_pixel = start.y*extent_to_pixel_ratio;
-                                // let end_x_pixel = end.x*extent_to_pixel_ratio; 
-                                // let end_y_pixel = end.y*extent_to_pixel_ratio;
-                                // 4160 - max, -64 - min
-                                // 4160 - 64 = 4096, (-64) + 64 = 0; <--- is it that buffer thingy?
+                                let line_struct = self.polygon_line_internal_tile_coord_to_terminal_coord(start, end, extent_to_pixel_ratio, col_to_pixel_ratio, row_to_pixel_ratio);
+                                lines.push(line_struct);
+                            }
 
-                                // let start_x_col = (start_x_pixel*col_to_pixel_ratio) as u32;
-                                // let start_y_row = (start_y_pixel*row_to_pixel_ratio) as u32;
-                                // let end_x_col = (end_x_pixel*col_to_pixel_ratio) as u32;
-                                // let end_y_row = (end_y_pixel*row_to_pixel_ratio) as u32;
-                                // let x = left_pos + start_x_col;
-                                // let y = top_pos  + start_y_row;
+                            // lines in extent forming a polygon but as we convrt them into
+                            // pixels then cols and rows, their diff become very small and
+                            // we get a vector of them, what should we do? should we just
+                            // make a line from start line to like mid line of polygon?
+                            // OR
+                            // should we like calculate the overall changes, if its like
+                            // invisible so don't show, very small so a line, lil bit bigger so
+                            // like a triangle or a whole polygon?
 
-                                // stdout
-                                //     .queue(cursor::MoveTo(x as u16, y as u16)).unwrap()
-                                //     .queue(style::Print("⠒")).unwrap();
-                                // println!("--");
+                            // filter
+                            let lines = lines.iter().filter(|l|l.start!=l.end).collect::<Vec<_>>(); // start=end
+                            let mut i = 0; // filter reverse lines([start,end], [end,start]<-- rmv 2nd)
+                            let lines = lines.iter().filter(|l| { if i == 0 { i += 1; true } else { let prev_l = lines[i-1]; i += 1; !(prev_l.start == l.end && prev_l.end == l.start) }}).collect::<Vec<_>>(); // what if its 1+ unit reverse? TODO
+
+                            if lines.len() > 0 {
+                                for line in lines {
+                                    println!("{:?}", line);
+                                }
                             }
                         }
                     },
                     _ => panic!("we can't handle it")
                 }
-                // println!("------------------------------------------------");
             }
         }
+
+        // stdout
+        //     .queue(cursor::MoveTo(x as u16, y as u16)).unwrap()
+        //     .queue(style::Print("⠒")).unwrap();
+        // println!("--");
 
         // stdout.flush().unwrap();
         // thread::sleep(time::Duration::from_secs(2));
