@@ -1,11 +1,14 @@
 use crate::config::*;
 use crate::utils;
-use crossterm::terminal;
+use crossterm::{terminal, QueueableCommand, cursor, style};
 use downloader::{Download, downloader::Builder, Error as Dl_Error};
 use std::{
     path::{Path, PathBuf},
     time::Duration,
-    env
+    env,
+    io::{self, Write},
+    thread,
+    error::Error
 };
 use mvt_reader::{Reader, feature::{Feature}};
 use geo_types::{geometry::{Line, Coord}};
@@ -268,9 +271,9 @@ impl Renderer {
     }
 
     fn render_visible_tiles(&self, visible_tiles: Vec<Tile>, center_tile_pos: &TileGridAccuratePos) {
-        // let mut stdout = io::stdout();
-        // terminal::enable_raw_mode();
-        // stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
+        let mut stdout = io::stdout();
+        terminal::enable_raw_mode().unwrap();
+        stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
 
         let non_acc_center_tile_pos = TileGridPos {
             x: center_tile_pos.x as u32,
@@ -284,7 +287,7 @@ impl Renderer {
         let visible_tiles = vec!(&visible_tiles[1]); // TEMP
         for visible_tile in visible_tiles {
             let Tile {pos, features} = visible_tile;
-            let (_left_pos, _top_pos) = self.calculate_stuff_on_each_visible_tile(&pos, &non_acc_center_tile_pos, &center_tile_pos, half_width, half_height);
+            let (left_pos, top_pos) = self.calculate_stuff_on_each_visible_tile(&pos, &non_acc_center_tile_pos, &center_tile_pos, half_width, half_height);
 
             /* Things:
              * "extent" in TileJSON: smwhat like bound, in epsg:3857(meter), tells us total area it covers: 
@@ -332,11 +335,24 @@ impl Renderer {
                             let mut i = 0; // filter reverse lines([start,end], [end,start]<-- rmv 2nd)
                             let lines = lines.iter().filter(|l| { if i == 0 { i += 1; true } else { let prev_l = lines[i-1]; i += 1; !(prev_l.start == l.end && prev_l.end == l.start) }}).collect::<Vec<_>>(); // what if its 1+ unit reverse? TODO
 
-                            if lines.len() > 0 {
-                                for line in lines {
-                                    println!("{:?}", line);
-                                }
+                            if lines.len() == 0 { continue }
+
+                            // TODO: we have 4 rows and 2 cols so we can have 2 in one block
+                            for line in lines {
+                                let (start_x, start_y) = line.start;
+                                let (end_x, end_y) = line.end;
+                                // let line_direction = (end_x as i32 - start_x as i32, end_y as i32 - start_y as i32);
+                                // println!("{:?}", line);
+
+                                stdout
+                                    .queue(cursor::MoveTo((start_x + left_pos) as u16, (start_y + top_pos) as u16)).unwrap()
+                                    .queue(style::Print("⠒")).unwrap();
+                                stdout
+                                    .queue(cursor::MoveTo((end_x + left_pos) as u16, (end_y + top_pos) as u16)).unwrap()
+                                    .queue(style::Print("⠒")).unwrap();
+
                             }
+                            // println!("------------------------------");
                         }
                     },
                     _ => panic!("we can't handle it")
@@ -344,13 +360,8 @@ impl Renderer {
             }
         }
 
-        // stdout
-        //     .queue(cursor::MoveTo(x as u16, y as u16)).unwrap()
-        //     .queue(style::Print("⠒")).unwrap();
-        // println!("--");
-
-        // stdout.flush().unwrap();
-        // thread::sleep(time::Duration::from_secs(2));
-        // terminal::disable_raw_mode();
+        stdout.flush().unwrap();
+        thread::sleep(Duration::from_secs(10));
+        terminal::disable_raw_mode().unwrap();
     }
 }
