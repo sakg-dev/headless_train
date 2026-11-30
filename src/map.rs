@@ -8,7 +8,6 @@ use std::{
     env,
     io::{self, Write},
     thread,
-    error::Error
 };
 use mvt_reader::{Reader, feature::{Feature}};
 use geo_types::{geometry::{Line, Coord}};
@@ -24,9 +23,11 @@ pub fn init() {
     let dl_dir = map.download_visible_tile_files(&visible_tile_positions);
     let visible_tiles = map.read_visible_tile_files(dl_dir, visible_tile_positions);
 
+    let braille_buffer = BrailleBuffer::new();
+
     let terminal::WindowSize {height, width, rows, columns} = window_size;
     let renderer = Renderer::new(height, width, rows, columns);
-    renderer.render_visible_tiles(visible_tiles, &center_tile_pos);
+    renderer.render_visible_tiles(visible_tiles, &center_tile_pos, braille_buffer);
 }
 
 pub struct Map {
@@ -270,7 +271,15 @@ impl Renderer {
         line_struct
     }
 
-    fn render_visible_tiles(&self, visible_tiles: Vec<Tile>, center_tile_pos: &TileGridAccuratePos) {
+    fn choose_braille_symbol(&self, line_vector:(i32, i32)) -> (char, char) {
+        match line_vector {
+            (1, 0) => ('⠒', '⠒'),
+            (0, -1) => ('⠘', '⠸'),
+            _ => ('✕', '✕')
+        }
+    }
+
+    fn render_visible_tiles(&self, visible_tiles: Vec<Tile>, center_tile_pos: &TileGridAccuratePos, mut braille_buffer: BrailleBuffer) {
         let mut stdout = io::stdout();
         terminal::enable_raw_mode().unwrap();
         stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
@@ -338,21 +347,27 @@ impl Renderer {
                             if lines.len() == 0 { continue }
 
                             // TODO: we have 4 rows and 2 cols so we can have 2 in one block
+                            #[derive(Debug)]
+                            struct TempLine { // TEMP
+                                start: (u32, u32),
+                                end: (u32, u32)
+                            }
+                            let lines = vec!(
+                                TempLine{ start: (11, 5), end: (12, 5) },
+                                TempLine{ start: (12, 5), end: (12, 4) },
+                                TempLine{ start: (12, 4), end: (13, 3) },
+                            );
                             for line in lines {
                                 let (start_x, start_y) = line.start;
                                 let (end_x, end_y) = line.end;
-                                // let line_direction = (end_x as i32 - start_x as i32, end_y as i32 - start_y as i32);
-                                // println!("{:?}", line);
+                                let line_vector = (end_x as i32 - start_x as i32, end_y as i32 - start_y as i32);
 
-                                stdout
-                                    .queue(cursor::MoveTo((start_x + left_pos) as u16, (start_y + top_pos) as u16)).unwrap()
-                                    .queue(style::Print("⠒")).unwrap();
-                                stdout
-                                    .queue(cursor::MoveTo((end_x + left_pos) as u16, (end_y + top_pos) as u16)).unwrap()
-                                    .queue(style::Print("⠒")).unwrap();
-
+                                let braille_symbol = self.choose_braille_symbol(line_vector); // (start_symbol, end_symbol)
+                                // TODO: look at left and top pos -- are they correct?
+                                let line_start = (start_x + left_pos, start_y + top_pos);
+                                let line_end = (end_x + left_pos, end_y + top_pos);
+                                braille_buffer.append(braille_symbol, line_start, line_end);
                             }
-                            // println!("------------------------------");
                         }
                     },
                     _ => panic!("we can't handle it")
@@ -360,8 +375,82 @@ impl Renderer {
             }
         }
 
+        for term_val in braille_buffer.buffer {
+            let TerminalVal {value, coord} = term_val;
+            stdout
+                .queue(cursor::MoveTo(coord.0 as u16, coord.1 as u16)).unwrap()
+                .queue(style::Print(value)).unwrap();
+        }
         stdout.flush().unwrap();
-        thread::sleep(Duration::from_secs(10));
+        thread::sleep(Duration::from_secs(4));
         terminal::disable_raw_mode().unwrap();
+    }
+}
+
+#[derive(Debug, Clone)]
+struct TerminalVal {
+    value: char,
+    coord: (u32, u32) // col, row
+}
+
+struct BrailleBuffer {
+    buffer: Vec<TerminalVal>
+}
+
+impl BrailleBuffer {
+    fn new() -> Self {
+        Self {
+            buffer: vec!()
+        }
+    }
+
+    fn merge_symbol(&self, prev: char, current: char) -> Option<char> {
+        match prev {
+            '⠒' => match current {
+                '⠘' => Some('⠚'),
+                _ => None
+            },
+            '⠘' => match current {
+                '⠒' => Some('⠚'),
+                _ => None
+            },
+            _ => None
+        }
+    }
+
+    fn append_or_merge_symbol(&mut self, symbol_to_add: char, coord: (u32, u32)) -> char {
+        match self.buffer.iter().find(|term_val| term_val.coord==coord) {
+            Some(term_val) => {
+                let idx = self.buffer.iter().position(|v|v.coord==coord).unwrap();
+
+                let symbol = if let Some(merged_symbol) = self.merge_symbol(term_val.value, symbol_to_add) {
+                    merged_symbol
+                } else { 
+                    symbol_to_add
+                };
+
+                self.buffer.remove(idx);
+                symbol
+            }
+            None => symbol_to_add
+        }
+    }
+
+    fn append(&mut self, braille_symbol: (char, char), line_start: (u32, u32), line_end: (u32, u32)) {
+        // here check if the position is already occupied if yes, trynna merge or else write
+        let start_symbol = self.append_or_merge_symbol(braille_symbol.0, line_start);
+        let end_symbol = self.append_or_merge_symbol(braille_symbol.1, line_end);
+
+        let start_terminal_val = TerminalVal {
+            value: start_symbol,
+            coord: line_start
+        };
+        let end_terminal_val = TerminalVal {
+            value: end_symbol,
+            coord: line_end 
+        };
+
+        self.buffer.push(start_terminal_val);
+        self.buffer.push(end_terminal_val);
     }
 }
