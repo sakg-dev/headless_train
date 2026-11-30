@@ -12,8 +12,32 @@ use std::{
 use mvt_reader::{Reader, feature::{Feature}};
 use geo_types::{geometry::{Line, Coord}};
 
+fn braille_symbol_generator(visible_holes: Vec<u16>) -> String {
+    // 1    4
+    // 2    5
+    // 3    6
+    // 7    8
+    let mut utf_bytes:u16 = 0x2800 as u16;
+    for visible_hole in visible_holes {
+        utf_bytes += match visible_hole {
+            1 => 0x1,
+            2 => 0x2,
+            3 => 0x4,
+            4 => 0x8,
+            5 => 0x10,
+            6 => 0x20,
+            7 => 0x40,
+            8 => 0x80,
+            _ => 0x0
+        }
+    }
+    String::from_utf16(&[utf_bytes]).unwrap()
+}
+
 pub fn init() {
     // TODO: Rn working for specific lon/lat, but once it works, try with other
+
+    println!("{}", braille_symbol_generator(vec!(1, 3,  7)));
 
     let window_size = terminal::window_size().unwrap();
 
