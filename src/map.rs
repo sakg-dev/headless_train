@@ -12,7 +12,7 @@ use std::{
 use mvt_reader::{Reader, feature::{Feature}};
 use geo_types::{geometry::{Line, Coord}};
 
-fn _braille_symbol_generator(visible_holes: Vec<u16>) -> String {
+fn _braille_symbol_generator(visible_holes: Vec<u16>) {
     // 1    4
     // 2    5
     // 3    6
@@ -31,24 +31,15 @@ fn _braille_symbol_generator(visible_holes: Vec<u16>) -> String {
             _ => 0x0
         }
     }
-    String::from_utf16(&[utf_bytes]).unwrap()
-}
-
-fn _test() {
-    let mut stdout = io::stdout();
-    terminal::enable_raw_mode().unwrap();
-    stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
-    // stdout.queue(cursor::MoveTo(-1,0)).unwrap().queue(style::Print("H")).unwrap();
-    // panics as its u16
-    stdout.flush().unwrap();
-    thread::sleep(Duration::from_secs(4));
-    terminal::disable_raw_mode().unwrap();
+    let symbol = String::from_utf16(&[utf_bytes]).unwrap();
+    println!("{symbol}");
+    thread::sleep(Duration::from_secs(5));
 }
 
 pub fn init() {
     // LATER_TODO: Rn working for specific lon/lat, but once it works, try with other
 
-    //println!("{}", _braille_symbol_generator(vec!(7, 4)));
+    // _braille_symbol_generator(vec!(1, 5));
 
     let window_size = terminal::window_size().unwrap();
 
@@ -63,7 +54,6 @@ pub fn init() {
     let terminal::WindowSize {height, width, rows, columns} = window_size;
     let renderer = Renderer::new(height, width, rows, columns);
     renderer.render_visible_tiles(visible_tiles, &center_tile_pos, braille_buffer);
-    // _test();
 }
 
 pub struct Map {
@@ -269,7 +259,6 @@ impl Renderer {
         // if negative, its _____
         let diff_x = half_width - space_x;
         let diff_y = half_height - space_y;
-        // println!("{:?}, {:?}", diff_x, diff_y); // -101.48, 48.58
 
         // get top left position of the tile in row and col
         let left_pos = (diff_x * pixel_to_col_ratio) as i32;
@@ -303,9 +292,15 @@ impl Renderer {
         // TODO: its not great
         match line_vector {
             (1, 0) => ('⠒', '⠒'),
+            (-1, 0) => ('⠒', '⠒'),
             (0, -1) => ('⠘', '⠸'),
-            (1, -1) => ('⠊', '⡈'),
-            _ => ('✕', '✕')
+            (0, 1) => ('⢠', '⠸'),
+            (1, 1) => ('⢄', '⢁'),
+            (-1, -1) => ('⠑', '⢁'),
+            _ => {
+                // println!("{:?}", line_vector);
+                ('✕', '✕')
+            }
         }
     }
 
@@ -328,7 +323,7 @@ impl Renderer {
         let pixel_to_col_ratio = self.cols as f32/self.width as f32;
         let pixel_to_row_ratio = self.rows as f32/self.height as f32;
 
-        let visible_tiles = vec!(&visible_tiles[1]); // TEMP
+        // let visible_tiles = vec!(&visible_tiles[1]); // TEMP
         for visible_tile in visible_tiles {
             let Tile {pos, features} = visible_tile;
             let (left_pos, top_pos) = self.calculate_stuff_on_each_visible_tile(&pos, &non_acc_center_tile_pos, &center_tile_pos, half_width, half_height, pixel_to_col_ratio, pixel_to_row_ratio);
@@ -339,10 +334,10 @@ impl Renderer {
              * "extent" in mvt: it means the internal coordinate system of the tile in which its
              * x and y divides itself in 4096 chunks, top left is 0,0 and bottom right is 4096, 4096
              */
-            let features = vec!(<Feature as Clone>::clone(&features[0]), <Feature as Clone>::clone(&features[1])); // TEMP
+            // let features = vec!(<Feature as Clone>::clone(&features[0]), <Feature as Clone>::clone(&features[1])); // TEMP
             for feature in features {
                 match feature.geometry {
-                    geo_types::Geometry::MultiPolygon(multi_polygon) => {
+                    geo_types::Geometry::MultiPolygon(ref multi_polygon) => {
                         for polygon in multi_polygon.iter() {
                             let rings = polygon.clone().into_inner();
                             let exterior_ring = rings.0;
@@ -370,11 +365,6 @@ impl Renderer {
                             if lines.len() == 0 { continue }
 
                             // LATER_TODO: we have 4 rows and 2 cols in one term block so we can have 2 in one block (vertically)
-                            let lines = vec!( // TEMP
-                                LineInTerminal{ start: (1, 5), end: (12, 5) },
-                                LineInTerminal{ start: (12, 5), end: (12, 4) },
-                                LineInTerminal{ start: (12, 4), end: (13, 3) },
-                            );
                             for line in lines {
                                 let (start_x, start_y) = line.start;
                                 let (end_x, end_y) = line.end;
