@@ -12,7 +12,7 @@ use std::{
 use mvt_reader::{Reader, feature::{Feature}};
 use geo_types::{geometry::{Line, Coord}};
 
-fn braille_symbol_generator(visible_holes: Vec<u16>) -> String {
+fn _braille_symbol_generator(visible_holes: Vec<u16>) -> String {
     // 1    4
     // 2    5
     // 3    6
@@ -37,7 +37,7 @@ fn braille_symbol_generator(visible_holes: Vec<u16>) -> String {
 pub fn init() {
     // TODO: Rn working for specific lon/lat, but once it works, try with other
 
-    println!("{}", braille_symbol_generator(vec!(1, 3,  7)));
+    //println!("{}", _braille_symbol_generator(vec!(7, 4)));
 
     let window_size = terminal::window_size().unwrap();
 
@@ -51,6 +51,7 @@ pub fn init() {
 
     let terminal::WindowSize {height, width, rows, columns} = window_size;
     let renderer = Renderer::new(height, width, rows, columns);
+    thread::sleep(Duration::from_secs(10));
     renderer.render_visible_tiles(visible_tiles, &center_tile_pos, braille_buffer);
 }
 
@@ -60,11 +61,11 @@ pub struct Map {
     pub lon: f32,
 }
 
-// #[derive(Debug)]
-// pub enum VisibleTileRenderPart {
-//     Full,
-//     Fraction(f32)
-// }
+#[derive(Debug)]
+pub enum VisibleTileRenderPart {
+    Full,
+    Fraction(f32)
+}
 
 #[derive(Debug)]
 struct Tile {
@@ -263,30 +264,30 @@ impl Renderer {
         let diff_x = half_width - space_x;
         let diff_y = half_height - space_y;
 
-        // let tile_render_part_x = if diff_x >= 0.0 { VisibleTileRenderPart::Full } else { VisibleTileRenderPart::Fraction(diff_x + PIXEL_SCALE as f32) };
-        // let tile_render_part_y = if diff_y >= 0.0 { VisibleTileRenderPart::Full } else { VisibleTileRenderPart::Fraction(diff_y + PIXEL_SCALE as f32) };
+        // render part in pixel TODO: use it for rendering visible part only
+        let tile_render_part_x = if diff_x >= 0.0 { VisibleTileRenderPart::Full } else { VisibleTileRenderPart::Fraction(diff_x + PIXEL_SCALE as f32) };
+        let tile_render_part_y = if diff_y >= 0.0 { VisibleTileRenderPart::Full } else { VisibleTileRenderPart::Fraction(diff_y + PIXEL_SCALE as f32) };
 
-        // get top left position of the tile in row and col
+        // get top left position of the tile in row and col TODO: wt for negative diff (check what happens if x and y is negative in crossterm)
         let left_pos = (diff_x*(self.cols as f32/self.width as f32)) as u32;
         let top_pos = (diff_y*(self.rows as f32/self.height as f32)) as u32;
 
         return (left_pos, top_pos)
     }
 
-    fn polygon_line_internal_tile_coord_to_terminal_coord(&self, start: Coord<f32>, end: Coord<f32>, extent_to_pixel_ratio: f32, col_to_pixel_ratio: f32, row_to_pixel_ratio: f32) -> LineInTerminal {
-        // Coords: 4160 - max, -64 - min
-
+    fn polygon_line_internal_tile_coord_to_terminal_coord(&self, start: Coord<f32>, end: Coord<f32>, extent_to_pixel_ratio: f32, pixel_to_col_ratio: f32, pixel_to_row_ratio: f32) -> LineInTerminal {
         // in one polygon the start of a line is end of prev and the start
         // of first line will be end of last line forming a closed loop
-        let start_x_pixel = start.x*extent_to_pixel_ratio; 
+        // BUT it can be false later as we doing some filter..
+        let start_x_pixel = start.x*extent_to_pixel_ratio;
         let start_y_pixel = start.y*extent_to_pixel_ratio;
-        let end_x_pixel = end.x*extent_to_pixel_ratio; 
+        let end_x_pixel = end.x*extent_to_pixel_ratio;
         let end_y_pixel = end.y*extent_to_pixel_ratio;
-        
-        let start_x_col = (start_x_pixel*col_to_pixel_ratio) as u32;
-        let start_y_row = (start_y_pixel*row_to_pixel_ratio) as u32;
-        let end_x_col = (end_x_pixel*col_to_pixel_ratio) as u32;
-        let end_y_row = (end_y_pixel*row_to_pixel_ratio) as u32;
+
+        let start_x_col = (start_x_pixel*pixel_to_col_ratio) as u32;
+        let start_y_row = (start_y_pixel*pixel_to_row_ratio) as u32;
+        let end_x_col = (end_x_pixel*pixel_to_col_ratio) as u32;
+        let end_y_row = (end_y_pixel*pixel_to_row_ratio) as u32;
 
         let line_struct = LineInTerminal {
             start: (start_x_col, start_y_row),
@@ -296,9 +297,11 @@ impl Renderer {
     }
 
     fn choose_braille_symbol(&self, line_vector:(i32, i32)) -> (char, char) {
+        // TODO: its not great
         match line_vector {
             (1, 0) => ('⠒', '⠒'),
             (0, -1) => ('⠘', '⠸'),
+            (1, -1) => ('⠊', '⡈'),
             _ => ('✕', '✕')
         }
     }
@@ -329,8 +332,8 @@ impl Renderer {
              * x and y divides itself in 4096 chunks, top left is 0,0 and bottom right is 4096, 4096
              */
             let extent_to_pixel_ratio = pixel_scale / tile_extent;
-            let col_to_pixel_ratio:f32 = self.cols as f32/self.width as f32;
-            let row_to_pixel_ratio = self.rows as f32/self.height as f32;
+            let pixel_to_col_ratio = self.cols as f32/self.width as f32;
+            let pixel_to_row_ratio = self.rows as f32/self.height as f32;
 
             let features = vec!(<Feature as Clone>::clone(&features[0]), <Feature as Clone>::clone(&features[1])); // TEMP
             for feature in features {
@@ -347,21 +350,13 @@ impl Renderer {
                             let mut lines = vec!();
                             for line in exterior_ring.lines() {
                                 let Line {start, end} = line;
+                                // Coords: 4160 - max, -64 - min
                                 if ((start.x < 0.0) | (end.x > tile_extent)) | ((start.y < 0.0) | (end.y > tile_extent)) {
                                     continue // TODO: handle buffer thing later
                                 }
-                                let line_struct = self.polygon_line_internal_tile_coord_to_terminal_coord(start, end, extent_to_pixel_ratio, col_to_pixel_ratio, row_to_pixel_ratio);
+                                let line_struct = self.polygon_line_internal_tile_coord_to_terminal_coord(start, end, extent_to_pixel_ratio, pixel_to_col_ratio, pixel_to_row_ratio);
                                 lines.push(line_struct);
                             }
-
-                            // lines in extent forming a polygon but as we convrt them into
-                            // pixels then cols and rows, their diff become very small and
-                            // we get a vector of them, what should we do? should we just
-                            // make a line from start line to like mid line of polygon?
-                            // OR
-                            // should we like calculate the overall changes, if its like
-                            // invisible so don't show, very small so a line, lil bit bigger so
-                            // like a triangle or a whole polygon?
 
                             // filter
                             let lines = lines.iter().filter(|l|l.start!=l.end).collect::<Vec<_>>(); // start=end
@@ -370,16 +365,11 @@ impl Renderer {
 
                             if lines.len() == 0 { continue }
 
-                            // TODO: we have 4 rows and 2 cols so we can have 2 in one block
-                            #[derive(Debug)]
-                            struct TempLine { // TEMP
-                                start: (u32, u32),
-                                end: (u32, u32)
-                            }
-                            let lines = vec!(
-                                TempLine{ start: (11, 5), end: (12, 5) },
-                                TempLine{ start: (12, 5), end: (12, 4) },
-                                TempLine{ start: (12, 4), end: (13, 3) },
+                            // TODO: we have 4 rows and 2 cols in one term block so we can have 2 in one block (vertically)
+                            let lines = vec!( // TEMP
+                                LineInTerminal{ start: (11, 5), end: (12, 5) },
+                                LineInTerminal{ start: (12, 5), end: (12, 4) },
+                                LineInTerminal{ start: (12, 4), end: (13, 3) },
                             );
                             for line in lines {
                                 let (start_x, start_y) = line.start;
@@ -407,6 +397,9 @@ impl Renderer {
         }
         stdout.flush().unwrap();
         thread::sleep(Duration::from_secs(4));
+        stdout.queue(cursor::MoveTo(0,0)).unwrap();
+        stdout.flush().unwrap();
+        stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
         terminal::disable_raw_mode().unwrap();
     }
 }
@@ -429,6 +422,7 @@ impl BrailleBuffer {
     }
 
     fn merge_symbol(&self, prev: char, current: char) -> Option<char> {
+        // TODO: so much manual stuff
         match prev {
             '⠒' => match current {
                 '⠘' => Some('⠚'),
@@ -449,7 +443,7 @@ impl BrailleBuffer {
 
                 let symbol = if let Some(merged_symbol) = self.merge_symbol(term_val.value, symbol_to_add) {
                     merged_symbol
-                } else { 
+                } else {
                     symbol_to_add
                 };
 
