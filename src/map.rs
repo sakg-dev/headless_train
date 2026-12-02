@@ -39,7 +39,7 @@ fn _braille_symbol_generator(visible_holes: Vec<u16>) {
 pub fn init() {
     // LATER_TODO: Rn working for specific lon/lat, but once it works, try with other
 
-    // _braille_symbol_generator(vec!(1, 5));
+    // _braille_symbol_generator(vec!(7, 4));
 
     let window_size = terminal::window_size().unwrap();
 
@@ -114,7 +114,6 @@ impl Map {
 
     // based on center tile position and window size, finding out visible tiles
     pub fn get_visible_tile_positions(&self, center_tile_pos: &TileGridAccuratePos, window_size: &terminal::WindowSize) -> Vec<TileGridPos> {
-
         let pixel_scale = PIXEL_SCALE as f32;
         let half_window_width  = (window_size.width / 2) as f32;
         let half_window_height = (window_size.height / 2) as f32;
@@ -136,10 +135,11 @@ impl Map {
         let tiles_in_right  =  (right_l_space_in_pixel / pixel_scale).ceil();
 
         // find the {direction}-most tile aka min-{x|y} and max-{x|y}
+        let last = 2_u32.pow(self.zoom)-1;
         let min_y = (center_tile_pos.y - tiles_in_top) as u32;
-        let max_y = (center_tile_pos.y + tiles_in_bottom) as u32;
+        let max_y = ((center_tile_pos.y + tiles_in_bottom) as u32).min(last);
         let min_x = (center_tile_pos.x - tiles_in_left) as u32;
-        let max_x = (center_tile_pos.x + tiles_in_right) as u32;
+        let max_x = ((center_tile_pos.x + tiles_in_right) as u32).min(last);
 
         // tiles inside min-max are visible tiles
         let mut visible_tile_positions: Vec<TileGridPos> = vec!();
@@ -180,7 +180,7 @@ impl Map {
             match file_res {
                 Ok(_) => (),
                 Err(e) => match e {
-                    Dl_Error::Download(_d_s) => (), // LATER_TODO: eprintln!("!Alert: The tile file already exists: {}", d_s.file_name.into_string().unwrap()),
+                    Dl_Error::Download(_d_s) => (), // eprintln!("!Alert: The tile file already exists: {}", d_s.file_name.into_string().unwrap()),
                     _ => panic!("Unable to download the tile file")
                 }
             }
@@ -191,8 +191,6 @@ impl Map {
 
     // reads all tile files in zoom dir, filter current tiles and output position and features of each
     fn read_visible_tile_files(&self, dl_dir: PathBuf, visible_tile_positions: Vec<TileGridPos>) -> Vec<Tile> {
-        // LATER_TODO: Its panicking at lower zoom (< 3)
-
         let all_tile_files = utils::files_in_dir(dl_dir).unwrap();
         // there might be tiles from prev download, bt we need current only
         let visible_tile_files = utils::filter_visible_tile_files(all_tile_files, visible_tile_positions); 
@@ -216,7 +214,9 @@ impl Map {
                 };
                 visible_tiles.push(visible_tile);
             } else {
-                panic!("Administrative layer doesn't exist in file: {}", visible_tile_file.into_string().unwrap());
+                // NO NEED TO PANIC, THIS IS JS OCEAN
+                // println!("just ocean right: {:?}", visible_tile_file);
+                // panic!("Administrative layer doesn't exist in file: {}", visible_tile_file.into_string().unwrap());
             }
         }
         visible_tiles
@@ -289,13 +289,14 @@ impl Renderer {
     }
 
     fn choose_braille_symbol(&self, line_vector:(i32, i32)) -> (char, char) {
-        // TODO: its not great
         match line_vector {
             (1, 0) => ('⠒', '⠒'),
             (-1, 0) => ('⠒', '⠒'),
             (0, -1) => ('⠘', '⠸'),
             (0, 1) => ('⢠', '⠸'),
             (1, 1) => ('⢄', '⢁'),
+            (1, -1) => ('⠊', '⡈'),
+            (-1, 1) => ('⠊', '⡈'),
             (-1, -1) => ('⠑', '⢁'),
             _ => {
                 // println!("{:?}", line_vector);
@@ -305,6 +306,7 @@ impl Renderer {
     }
 
     fn render_visible_tiles(&self, visible_tiles: Vec<Tile>, center_tile_pos: &TileGridAccuratePos, mut braille_buffer: BrailleBuffer) {
+        // TODO: its been rendered in a fraction of screen not complete screen smh
         let mut stdout = io::stdout();
         terminal::enable_raw_mode().unwrap();
         stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
@@ -421,7 +423,7 @@ impl BrailleBuffer {
     }
 
     fn merge_symbol(&self, prev: char, current: char) -> Option<char> {
-        // TODO: so much manual stuff
+        // LATER_TODO: so much manual stuff
         match prev {
             '⠒' => match current {
                 '⠘' => Some('⠚'),
