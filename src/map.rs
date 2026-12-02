@@ -35,7 +35,7 @@ fn _braille_symbol_generator(visible_holes: Vec<u16>) -> String {
 }
 
 pub fn init() {
-    // TODO: Rn working for specific lon/lat, but once it works, try with other
+    // LATER_TODO: Rn working for specific lon/lat, but once it works, try with other
 
     //println!("{}", _braille_symbol_generator(vec!(7, 4)));
 
@@ -185,7 +185,7 @@ impl Map {
             match file_res {
                 Ok(_) => (),
                 Err(e) => match e {
-                    Dl_Error::Download(_d_s) => (), // TODO: eprintln!("!Alert: The tile file already exists: {}", d_s.file_name.into_string().unwrap()),
+                    Dl_Error::Download(_d_s) => (), // LATER_TODO: eprintln!("!Alert: The tile file already exists: {}", d_s.file_name.into_string().unwrap()),
                     _ => panic!("Unable to download the tile file")
                 }
             }
@@ -196,7 +196,7 @@ impl Map {
 
     // reads all tile files in zoom dir, filter current tiles and output position and features of each
     fn read_visible_tile_files(&self, dl_dir: PathBuf, visible_tile_positions: Vec<TileGridPos>) -> Vec<Tile> {
-        // TODO: Its panicking at lower zoom (< 3)
+        // LATER_TODO: Its panicking at lower zoom (< 3)
 
         let all_tile_files = utils::files_in_dir(dl_dir).unwrap();
         // there might be tiles from prev download, bt we need current only
@@ -344,7 +344,7 @@ impl Renderer {
                             let exterior_ring = rings.0;
                             let interior_rings = rings.1;
                             if interior_rings.len() > 0 {
-                                continue // TODO: handle it later
+                                continue // LATER_TODO: handle it later
                             }
 
                             let mut lines = vec!();
@@ -352,7 +352,7 @@ impl Renderer {
                                 let Line {start, end} = line;
                                 // Coords: 4160 - max, -64 - min
                                 if ((start.x < 0.0) | (end.x > tile_extent)) | ((start.y < 0.0) | (end.y > tile_extent)) {
-                                    continue // TODO: handle buffer thing later
+                                    continue // LATER_TODO: handle buffer thing later
                                 }
                                 let line_struct = self.polygon_line_internal_tile_coord_to_terminal_coord(start, end, extent_to_pixel_ratio, pixel_to_col_ratio, pixel_to_row_ratio);
                                 lines.push(line_struct);
@@ -361,11 +361,11 @@ impl Renderer {
                             // filter
                             let lines = lines.iter().filter(|l|l.start!=l.end).collect::<Vec<_>>(); // start=end
                             let mut i = 0; // filter reverse lines([start,end], [end,start]<-- rmv 2nd)
-                            let lines = lines.iter().filter(|l| { if i == 0 { i += 1; true } else { let prev_l = lines[i-1]; i += 1; !(prev_l.start == l.end && prev_l.end == l.start) }}).collect::<Vec<_>>(); // what if its 1+ unit reverse? TODO
+                            let lines = lines.iter().filter(|l| { if i == 0 { i += 1; true } else { let prev_l = lines[i-1]; i += 1; !(prev_l.start == l.end && prev_l.end == l.start) }}).collect::<Vec<_>>(); // what if its 1+ unit reverse? LATER_TODO
 
                             if lines.len() == 0 { continue }
 
-                            // TODO: we have 4 rows and 2 cols in one term block so we can have 2 in one block (vertically)
+                            // LATER_TODO: we have 4 rows and 2 cols in one term block so we can have 2 in one block (vertically)
                             let lines = vec!( // TEMP
                                 LineInTerminal{ start: (11, 5), end: (12, 5) },
                                 LineInTerminal{ start: (12, 5), end: (12, 4) },
