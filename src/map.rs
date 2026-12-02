@@ -34,6 +34,17 @@ fn _braille_symbol_generator(visible_holes: Vec<u16>) -> String {
     String::from_utf16(&[utf_bytes]).unwrap()
 }
 
+fn _test() {
+    let mut stdout = io::stdout();
+    terminal::enable_raw_mode().unwrap();
+    stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
+    // stdout.queue(cursor::MoveTo(-1,0)).unwrap().queue(style::Print("H")).unwrap();
+    // panics as its u16
+    stdout.flush().unwrap();
+    thread::sleep(Duration::from_secs(4));
+    terminal::disable_raw_mode().unwrap();
+}
+
 pub fn init() {
     // LATER_TODO: Rn working for specific lon/lat, but once it works, try with other
 
@@ -51,20 +62,14 @@ pub fn init() {
 
     let terminal::WindowSize {height, width, rows, columns} = window_size;
     let renderer = Renderer::new(height, width, rows, columns);
-    thread::sleep(Duration::from_secs(10));
     renderer.render_visible_tiles(visible_tiles, &center_tile_pos, braille_buffer);
+    // _test();
 }
 
 pub struct Map {
     pub zoom: u32,
     pub lat: f32,
     pub lon: f32,
-}
-
-#[derive(Debug)]
-pub enum VisibleTileRenderPart {
-    Full,
-    Fraction(f32)
 }
 
 #[derive(Debug)]
@@ -245,7 +250,7 @@ impl Renderer {
         }
     }
 
-    fn calculate_stuff_on_each_visible_tile(&self, visible_tile_pos: &TileGridPos, non_acc_center_tile_pos: &TileGridPos, center_tile_pos: &TileGridAccuratePos, half_width: f32, half_height: f32) -> (u32, u32) {
+    fn calculate_stuff_on_each_visible_tile(&self, visible_tile_pos: &TileGridPos, non_acc_center_tile_pos: &TileGridPos, center_tile_pos: &TileGridAccuratePos, half_width: f32, half_height: f32, pixel_to_col_ratio: f32, pixel_to_row_ratio: f32) -> (i32, i32) {
 
         // top and left are negative | right and bottom are positive
         let relative_pos = TileGridRelativePos {
@@ -260,17 +265,15 @@ impl Renderer {
         let space_x = (relative_pos.x.unsigned_abs() * PIXEL_SCALE) as f32 + center_paddings.x;
         let space_y = (relative_pos.y.unsigned_abs() * PIXEL_SCALE) as f32 + center_paddings.y;
 
-        // if negative, means fraction and if positive, means full
+        // if positive, its offset
+        // if negative, its _____
         let diff_x = half_width - space_x;
         let diff_y = half_height - space_y;
+        // println!("{:?}, {:?}", diff_x, diff_y); // -101.48, 48.58
 
-        // render part in pixel TODO: use it for rendering visible part only
-        let tile_render_part_x = if diff_x >= 0.0 { VisibleTileRenderPart::Full } else { VisibleTileRenderPart::Fraction(diff_x + PIXEL_SCALE as f32) };
-        let tile_render_part_y = if diff_y >= 0.0 { VisibleTileRenderPart::Full } else { VisibleTileRenderPart::Fraction(diff_y + PIXEL_SCALE as f32) };
-
-        // get top left position of the tile in row and col TODO: wt for negative diff (check what happens if x and y is negative in crossterm)
-        let left_pos = (diff_x*(self.cols as f32/self.width as f32)) as u32;
-        let top_pos = (diff_y*(self.rows as f32/self.height as f32)) as u32;
+        // get top left position of the tile in row and col
+        let left_pos = (diff_x * pixel_to_col_ratio) as i32;
+        let top_pos = (diff_y * pixel_to_row_ratio) as i32;
 
         return (left_pos, top_pos)
     }
@@ -320,10 +323,15 @@ impl Renderer {
         let tile_extent = TILE_EXTENT as f32;
         let pixel_scale = PIXEL_SCALE as f32;
 
+        // ratios
+        let extent_to_pixel_ratio = pixel_scale / tile_extent;
+        let pixel_to_col_ratio = self.cols as f32/self.width as f32;
+        let pixel_to_row_ratio = self.rows as f32/self.height as f32;
+
         let visible_tiles = vec!(&visible_tiles[1]); // TEMP
         for visible_tile in visible_tiles {
             let Tile {pos, features} = visible_tile;
-            let (left_pos, top_pos) = self.calculate_stuff_on_each_visible_tile(&pos, &non_acc_center_tile_pos, &center_tile_pos, half_width, half_height);
+            let (left_pos, top_pos) = self.calculate_stuff_on_each_visible_tile(&pos, &non_acc_center_tile_pos, &center_tile_pos, half_width, half_height, pixel_to_col_ratio, pixel_to_row_ratio);
 
             /* Things:
              * "extent" in TileJSON: smwhat like bound, in epsg:3857(meter), tells us total area it covers: 
@@ -331,10 +339,6 @@ impl Renderer {
              * "extent" in mvt: it means the internal coordinate system of the tile in which its
              * x and y divides itself in 4096 chunks, top left is 0,0 and bottom right is 4096, 4096
              */
-            let extent_to_pixel_ratio = pixel_scale / tile_extent;
-            let pixel_to_col_ratio = self.cols as f32/self.width as f32;
-            let pixel_to_row_ratio = self.rows as f32/self.height as f32;
-
             let features = vec!(<Feature as Clone>::clone(&features[0]), <Feature as Clone>::clone(&features[1])); // TEMP
             for feature in features {
                 match feature.geometry {
@@ -367,20 +371,25 @@ impl Renderer {
 
                             // LATER_TODO: we have 4 rows and 2 cols in one term block so we can have 2 in one block (vertically)
                             let lines = vec!( // TEMP
-                                LineInTerminal{ start: (11, 5), end: (12, 5) },
+                                LineInTerminal{ start: (1, 5), end: (12, 5) },
                                 LineInTerminal{ start: (12, 5), end: (12, 4) },
                                 LineInTerminal{ start: (12, 4), end: (13, 3) },
                             );
                             for line in lines {
                                 let (start_x, start_y) = line.start;
                                 let (end_x, end_y) = line.end;
-                                let line_vector = (end_x as i32 - start_x as i32, end_y as i32 - start_y as i32);
+                                let line_start = (start_x as i32 + left_pos, start_y as i32 + top_pos);
+                                let line_end = (end_x as i32 + left_pos, end_y as i32 + top_pos);
 
-                                let braille_symbol = self.choose_braille_symbol(line_vector); // (start_symbol, end_symbol)
-                                // TODO: look at left and top pos -- are they correct?
-                                let line_start = (start_x + left_pos, start_y + top_pos);
-                                let line_end = (end_x + left_pos, end_y + top_pos);
-                                braille_buffer.append(braille_symbol, line_start, line_end);
+                                // if line_start or line_end is negative so we eliminate it
+                                // LATER_TODO: what if line start is negative but end is positive or vice versa?
+                                if (line_start.0 > 0 && line_start.1 > 0) && (line_end.0 > 0 && line_end.1 > 0) {
+                                    let line_vector = (end_x as i32 - start_x as i32, end_y as i32 - start_y as i32);
+                                    let braille_symbol = self.choose_braille_symbol(line_vector); // (start_symbol, end_symbol)
+                                    let line_start = (line_start.0 as u32, line_start.1 as u32);
+                                    let line_end = (line_end.0 as u32, line_end.1 as u32);
+                                    braille_buffer.append(braille_symbol, line_start, line_end);
+                                }
                             }
                         }
                     },
