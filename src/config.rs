@@ -9,3 +9,6 @@ pub const DOWNLOAD_TIMEOUT:u64 = 4;
 
 pub const TILE_EXTENT:u32 = 4096;
 pub const PIXEL_SCALE:u32 = 256;
+
+pub const MAX_LINE_COORD:i32=99;
+pub const MAX_LINE_COORD_NEGATIVE:i32=-99;

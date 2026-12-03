@@ -7,6 +7,7 @@ use crossterm::{
     cursor,
     style
 };
+
 use downloader::{Download, downloader::Builder, Error as Dl_Error};
 use std::{
     path::{Path, PathBuf},
@@ -352,18 +353,15 @@ impl Renderer {
 
     fn choose_braille_symbol(&self, line_vector:(i32, i32)) -> (char, char) {
         match line_vector {
-            (1, 0) => ('⠒', '⠒'),
-            (-1, 0) => ('⠒', '⠒'),
-            (0, -1) => ('⠘', '⠸'),
-            (0, 1) => ('⢠', '⠸'),
-            (1, 1) => ('⢄', '⢁'),
-            (1, -1) => ('⠊', '⡈'),
-            (-1, 1) => ('⠊', '⡈'),
-            (-1, -1) => ('⠑', '⢁'),
-            _ => {
-                // println!("{:?}", line_vector);
-                ('✕', '✕')
-            }
+            (1..=MAX_LINE_COORD, 0)                                      => ('⠒', '⠒'),
+            (MAX_LINE_COORD_NEGATIVE..=-1, 0)                            => ('⠒', '⠒'),
+            (0, MAX_LINE_COORD_NEGATIVE..=-1)                            => ('⠘', '⠸'),
+            (0, 1..MAX_LINE_COORD)                                       => ('⢠', '⠸'),
+            (1..=MAX_LINE_COORD, 1..=MAX_LINE_COORD)                     => ('⢄', '⢁'),
+            (1..MAX_LINE_COORD, MAX_LINE_COORD_NEGATIVE..=-1)            => ('⠊', '⡈'),
+            (MAX_LINE_COORD_NEGATIVE..=1, 1..MAX_LINE_COORD)             => ('⠊', '⡈'),
+            (MAX_LINE_COORD_NEGATIVE..=-1, MAX_LINE_COORD_NEGATIVE..=-1) => ('⠑', '⢁'),
+            _                                                            => ('✕', '✕')
         }
     }
 
