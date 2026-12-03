@@ -1,12 +1,18 @@
 use crate::config::*;
 use crate::utils;
-use crossterm::{terminal, QueueableCommand, cursor, style};
+use crossterm::{
+    event::{KeyCode, read, poll, Event},
+    terminal::{self, disable_raw_mode, enable_raw_mode},
+    QueueableCommand,
+    cursor,
+    style
+};
 use downloader::{Download, downloader::Builder, Error as Dl_Error};
 use std::{
     path::{Path, PathBuf},
     time::Duration,
     env,
-    io::{self, Write},
+    io::{self, Write, Stdout},
     thread,
 };
 use mvt_reader::{Reader, feature::{Feature}};
@@ -36,24 +42,29 @@ fn _braille_symbol_generator(visible_holes: Vec<u16>) {
     thread::sleep(Duration::from_secs(5));
 }
 
+struct Changes {
+    coord: Option<(f32, f32)>, // lat, lon
+    zoom: Option<u32>
+}
+
 pub fn init() {
-    // LATER_TODO: Rn working for specific lon/lat, but once it works, try with other
-
     // _braille_symbol_generator(vec!(7, 4));
-
     let window_size = terminal::window_size().unwrap();
-
-    let map = Map::new();
-    let center_tile_pos = map.get_center_tile_pos();
-    let visible_tile_positions = map.get_visible_tile_positions(&center_tile_pos, &window_size);
-    let dl_dir = map.download_visible_tile_files(&visible_tile_positions);
-    let visible_tiles = map.read_visible_tile_files(dl_dir, visible_tile_positions);
-
-    let braille_buffer = BrailleBuffer::new();
-
+    let mut map = Map::new(INITIAL_ZOOM, INITIAL_LAT, INITIAL_LON);
     let terminal::WindowSize {height, width, rows, columns} = window_size;
     let renderer = Renderer::new(height, width, rows, columns);
-    renderer.render_visible_tiles(visible_tiles, &center_tile_pos, braille_buffer);
+
+    let mut stdout = io::stdout();
+    terminal::enable_raw_mode().unwrap();
+
+    map.final_render(window_size, renderer, &stdout); // first render
+
+    map.on_change(&stdout);
+
+    stdout.queue(cursor::MoveTo(0,0)).unwrap();
+    stdout.flush().unwrap();
+    stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
+    terminal::disable_raw_mode().unwrap();
 }
 
 pub struct Map {
@@ -100,12 +111,58 @@ pub struct TileGridAccuratePos { // Tile Grid Pos accurately -- with fraction
 
 impl Map {
     // We are supporting only base zooms not fractional zooms
-    pub fn new() -> Self {
+    pub fn new(zoom: u32, lat: f32, lon: f32) -> Self {
         Self {
-            zoom: INITIAL_ZOOM,
-            lat: INITIAL_LAT,
-            lon: INITIAL_LON
+            zoom: zoom,
+            lat: lat,
+            lon: lon 
         }
+    }
+
+    pub fn on_change(&mut self, stdout: &Stdout) {
+        loop {
+            if poll(Duration::from_millis(100)).unwrap() {
+                let mut changes = Changes {
+                    coord: None,
+                    zoom: None
+                };
+                match read().unwrap() {
+                    Event::Key(event) => match event.code {
+                        KeyCode::Up => changes.coord = Some((self.lat + 1.0, self.lon)),
+                        KeyCode::Down => changes.coord = Some((self.lat - 1.0, self.lon)),
+                        KeyCode::Left => changes.coord = Some((self.lat, self.lon + 1.0)),
+                        KeyCode::Right => changes.coord = Some((self.lat, self.lon - 1.0)),
+                        KeyCode::Char('q') => break,
+                        _ => ()
+                    }
+                    _ => ()
+                };
+                if let Some(coord) = changes.coord {
+                    self.lat = coord.0;
+                    self.lat = coord.1;
+                    let window_size = terminal::window_size().unwrap();
+                    let terminal::WindowSize {height, width, rows, columns} = window_size;
+                    let renderer = Renderer::new(height, width, rows, columns);
+                    self.final_render(window_size, renderer, &stdout);
+                    changes = Changes {
+                        coord: None,
+                        zoom: None
+                    };
+                }
+                if let Some(coord) = changes.zoom {
+
+                }
+            }
+        }
+    }
+
+    pub fn final_render(&self, window_size: terminal::WindowSize, renderer: Renderer, stdout: &Stdout) {
+        let center_tile_pos = self.get_center_tile_pos();
+        let visible_tile_positions = self.get_visible_tile_positions(&center_tile_pos, &window_size);
+        let dl_dir = self.download_visible_tile_files(&visible_tile_positions);
+        let visible_tiles = self.read_visible_tile_files(dl_dir, visible_tile_positions);
+        let braille_buffer = BrailleBuffer::new();
+        renderer.render_visible_tiles(visible_tiles, &center_tile_pos, braille_buffer, stdout);
     }
 
     fn get_center_tile_pos(&self) -> TileGridAccuratePos {
@@ -223,7 +280,7 @@ impl Map {
     }
 }
 
-struct Renderer {
+pub struct Renderer {
     height : u16,
     width  : u16,
     rows   : u16,
@@ -299,9 +356,7 @@ impl Renderer {
         }
     }
 
-    fn render_visible_tiles(&self, visible_tiles: Vec<Tile>, center_tile_pos: &TileGridAccuratePos, mut braille_buffer: BrailleBuffer) {
-        let mut stdout = io::stdout();
-        terminal::enable_raw_mode().unwrap();
+    fn render_visible_tiles(&self, visible_tiles: Vec<Tile>, center_tile_pos: &TileGridAccuratePos, mut braille_buffer: BrailleBuffer, mut stdout: &Stdout) {
         stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
 
         let non_acc_center_tile_pos = TileGridPos {
@@ -390,11 +445,6 @@ impl Renderer {
                 .queue(style::Print(value)).unwrap();
         }
         stdout.flush().unwrap();
-        thread::sleep(Duration::from_secs(4));
-        stdout.queue(cursor::MoveTo(0,0)).unwrap();
-        stdout.flush().unwrap();
-        stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
-        terminal::disable_raw_mode().unwrap();
     }
 }
 
