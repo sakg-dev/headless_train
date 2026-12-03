@@ -9,4 +9,6 @@ A terminal based, interactive map that fetches train open data and show them as 
     - [x] Calculate which part of tile to render
     - [x] Turn each feature into ascii
     - [x] Render
-    - [ ] Add controls
+    - [x] Add controls
+    - [ ] Optimize
+- [ ] Add & Update live train data

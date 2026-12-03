@@ -2,7 +2,7 @@ use crate::config::*;
 use crate::utils;
 use crossterm::{
     event::{KeyCode, read, poll, Event},
-    terminal::{self, disable_raw_mode, enable_raw_mode},
+    terminal,
     QueueableCommand,
     cursor,
     style
@@ -126,31 +126,42 @@ impl Map {
                     coord: None,
                     zoom: None
                 };
+                let move_by = (MAX_ZOOM - self.zoom) as f32 / 5.0;
                 match read().unwrap() {
                     Event::Key(event) => match event.code {
-                        KeyCode::Up => changes.coord = Some((self.lat + 1.0, self.lon)),
-                        KeyCode::Down => changes.coord = Some((self.lat - 1.0, self.lon)),
-                        KeyCode::Left => changes.coord = Some((self.lat, self.lon + 1.0)),
-                        KeyCode::Right => changes.coord = Some((self.lat, self.lon - 1.0)),
+                        KeyCode::Up | KeyCode::Char('k') => changes.coord = Some((self.lat + move_by, self.lon)),
+                        KeyCode::Down | KeyCode::Char('j') => changes.coord = Some((self.lat - move_by, self.lon)),
+                        KeyCode::Left | KeyCode::Char('h') => changes.coord = Some((self.lat, self.lon - move_by)),
+                        KeyCode::Right | KeyCode::Char('l') => changes.coord = Some((self.lat, self.lon + move_by)),
+                        KeyCode::Char('a') => changes.zoom = Some(self.zoom + 1),
+                        KeyCode::Char('z') => changes.zoom = Some(self.zoom - 1),
                         KeyCode::Char('q') => break,
                         _ => ()
                     }
                     _ => ()
                 };
-                if let Some(coord) = changes.coord {
-                    self.lat = coord.0;
-                    self.lat = coord.1;
+
+                if changes.coord.is_some() | changes.zoom.is_some() {
+                    if let Some(coord) = changes.coord {
+                        self.lat = coord.0;
+                        self.lon = coord.1;
+                    }
+                    if let Some(zoom) = changes.zoom {
+                        self.zoom = zoom
+                    }
+
+                    // NOTE: here we haven't explicitely did resize as that would take much
+                    // resource everytime, instead when other events happen, it checks then
                     let window_size = terminal::window_size().unwrap();
                     let terminal::WindowSize {height, width, rows, columns} = window_size;
                     let renderer = Renderer::new(height, width, rows, columns);
+
                     self.final_render(window_size, renderer, &stdout);
+
                     changes = Changes {
                         coord: None,
                         zoom: None
                     };
-                }
-                if let Some(coord) = changes.zoom {
-
                 }
             }
         }
