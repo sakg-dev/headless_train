@@ -7,5 +7,6 @@ A terminal based, interactive map that fetches train open data and show them as 
     - [x] Fetch Vector tiles
     - [x] Read PBF file and parse Vector Tile
     - [x] Calculate which part of tile to render
-    - [ ] Turn each feature into ascii
-    - [ ] Render
+    - [x] Turn each feature into ascii
+    - [x] Render
+    - [ ] Add controls
