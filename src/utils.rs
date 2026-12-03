@@ -3,34 +3,21 @@ use std::path::PathBuf;
 use std::{fs, env};
 use std::io::Read;
 
-use crate::map::{TileGridPos, TileGridAccuratePos, TileGridRelativePos, Paddings};
+use crate::map::{TileGridPos, TileGridAccuratePos, Paddings};
 
-pub fn get_paddings(relative_pos: &TileGridRelativePos, center_tile_pos: &TileGridAccuratePos, pixel_scale:u32) -> Paddings {
+pub fn get_paddings(center_tile_pos: &TileGridAccuratePos, pixel_scale:u32) -> Paddings {
     let pixel_scale = pixel_scale as f32;
 
     let paddings = Paddings {
-        x: if relative_pos.x < 0 {
-            // left
-            pixel_scale * (center_tile_pos.x - center_tile_pos.x.trunc())
-        } else {
-            // right
-            pixel_scale - (pixel_scale * (center_tile_pos.x - center_tile_pos.x.trunc()))
-        },
-
-        y: if relative_pos.y < 0 {
-            // top
-            pixel_scale * (center_tile_pos.y - center_tile_pos.y.trunc())
-        } else {
-            // bottom
-            pixel_scale - (pixel_scale * (center_tile_pos.y - center_tile_pos.y.trunc()))
-        }
+        x: pixel_scale * (center_tile_pos.x - center_tile_pos.x.trunc()),
+        y: pixel_scale * (center_tile_pos.y - center_tile_pos.y.trunc())
     };
 
     paddings
 }
 
 pub fn create_and_get_dl_dir(zoom:u32) -> PathBuf {
-    // rn, we create a folder everytime and will delete once programs terminates TODO: <-
+    // rn, we create a folder everytime and will delete once programs terminates LATER_TODO: <-
     // NO Cache or other thing is being done atm
     let dl_dir = env::home_dir().unwrap()
         .join(".headless_train")

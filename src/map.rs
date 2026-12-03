@@ -240,25 +240,19 @@ impl Renderer {
         }
     }
 
-    fn calculate_stuff_on_each_visible_tile(&self, visible_tile_pos: &TileGridPos, non_acc_center_tile_pos: &TileGridPos, center_tile_pos: &TileGridAccuratePos, half_width: f32, half_height: f32, pixel_to_col_ratio: f32, pixel_to_row_ratio: f32) -> (i32, i32) {
-
+    fn calculate_stuff_on_each_visible_tile(&self, visible_tile_pos: &TileGridPos, non_acc_center_tile_pos: &TileGridPos, center_paddings: &Paddings, half_width: f32, half_height: f32, pixel_to_col_ratio: f32, pixel_to_row_ratio: f32) -> (i32, i32) {
         // top and left are negative | right and bottom are positive
         let relative_pos = TileGridRelativePos {
             x: (visible_tile_pos.x as i32) - (non_acc_center_tile_pos.x as i32),
             y: (visible_tile_pos.y as i32) - (non_acc_center_tile_pos.y as i32)
         };
 
-        // get x and y padding based on relative pos(left/right as x and top/bottom as y)
-        let center_paddings = utils::get_paddings(&relative_pos, center_tile_pos, PIXEL_SCALE);
-
         // total space between the center and that tile(with direction)
-        let space_x = (relative_pos.x.unsigned_abs() * PIXEL_SCALE) as f32 + center_paddings.x;
-        let space_y = (relative_pos.y.unsigned_abs() * PIXEL_SCALE) as f32 + center_paddings.y;
+        let space_x = (relative_pos.x * PIXEL_SCALE as i32) as f32 - center_paddings.x;
+        let space_y = (relative_pos.y * PIXEL_SCALE as i32) as f32 - center_paddings.y;
 
-        // if positive, its offset
-        // if negative, its _____
-        let diff_x = half_width - space_x;
-        let diff_y = half_height - space_y;
+        let diff_x = half_width + space_x;
+        let diff_y = half_height + space_y;
 
         // get top left position of the tile in row and col
         let left_pos = (diff_x * pixel_to_col_ratio) as i32;
@@ -306,7 +300,6 @@ impl Renderer {
     }
 
     fn render_visible_tiles(&self, visible_tiles: Vec<Tile>, center_tile_pos: &TileGridAccuratePos, mut braille_buffer: BrailleBuffer) {
-        // TODO: its been rendered in a fraction of screen not complete screen smh
         let mut stdout = io::stdout();
         terminal::enable_raw_mode().unwrap();
         stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
@@ -328,7 +321,8 @@ impl Renderer {
         // let visible_tiles = vec!(&visible_tiles[1]); // TEMP
         for visible_tile in visible_tiles {
             let Tile {pos, features} = visible_tile;
-            let (left_pos, top_pos) = self.calculate_stuff_on_each_visible_tile(&pos, &non_acc_center_tile_pos, &center_tile_pos, half_width, half_height, pixel_to_col_ratio, pixel_to_row_ratio);
+            let center_paddings = utils::get_paddings(center_tile_pos, PIXEL_SCALE);
+            let (left_pos, top_pos) = self.calculate_stuff_on_each_visible_tile(&pos, &non_acc_center_tile_pos, &center_paddings, half_width, half_height, pixel_to_col_ratio, pixel_to_row_ratio);
 
             /* Things:
              * "extent" in TileJSON: smwhat like bound, in epsg:3857(meter), tells us total area it covers: 
@@ -389,7 +383,6 @@ impl Renderer {
                 }
             }
         }
-
         for term_val in braille_buffer.buffer {
             let TerminalVal {value, coord} = term_val;
             stdout

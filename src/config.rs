@@ -1,5 +1,5 @@
-pub const INITIAL_LON:f32 = 22.730884;
-pub const INITIAL_LAT:f32 = 77.804463;
+pub const INITIAL_LAT:f32 = 22.730884;
+pub const INITIAL_LON:f32 = 77.804463;
 pub const INITIAL_ZOOM:u32 = 7;
 pub const _MIN_ZOOM:u32 = 0;
 pub const _MAX_ZOOM:u32 = 11;
