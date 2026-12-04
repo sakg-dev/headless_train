@@ -4,6 +4,7 @@ use std::{
 };
 use mvt_reader::{Reader, feature::{Feature}};
 use geo_types::{geometry::{Line, Coord}};
+use crate::{backend, buffer};
 
 pub struct Map {
     pub zoom        : u32,
@@ -91,7 +92,7 @@ impl Map {
     }
 
     pub fn read_visible_tile_files(&self, dl_dir: PathBuf, visible_tile_positions: Vec<(u32, u32)>) -> Vec<Tile> {
-        let all_tile_files = crate::backend::files_in_dir(dl_dir).unwrap();
+        let all_tile_files = backend::files_in_dir(dl_dir).unwrap();
         let visible_tile_files = all_tile_files.into_iter().filter(|f| {
             let pos = self.get_pos_from_file_path(&f);
             visible_tile_positions.contains(&pos)
@@ -100,7 +101,7 @@ impl Map {
         let mut visible_tiles:Vec<Tile> = vec!();
         for visible_tile_file in visible_tile_files {
             let mut buf:Vec<u8> = vec!();
-            crate::backend::read_file(&mut buf, &visible_tile_file);
+            backend::read_file(&mut buf, &visible_tile_file);
 
             let reader = Reader::new(buf).unwrap();
             let layer_names = reader.get_layer_names().unwrap();
@@ -164,7 +165,7 @@ impl Map {
         line_struct
     }
 
-    pub fn transform_visible_tiles_to_buffer(&self, visible_tiles: Vec<Tile>, center_tile_pos: (f32, f32), braille_buffer: &mut crate::buffer::BrailleBuffer, tile_extent: f32, width:u16, height:u16, rows:u16, cols:u16) {
+    pub fn transform_visible_tiles_to_buffer(&self, visible_tiles: Vec<Tile>, center_tile_pos: (f32, f32), braille_buffer: &mut buffer::BrailleBuffer, tile_extent: f32, width:u16, height:u16, rows:u16, cols:u16) {
         let non_acc_center_tile_pos = (
             center_tile_pos.0 as u32,
             center_tile_pos.1 as u32
@@ -236,7 +237,7 @@ impl Map {
                                 // LATER_TODO: what if line start is negative but end is positive or vice versa?
                                 if (line_start.0 > 0 && line_start.1 > 0) && (line_end.0 > 0 && line_end.1 > 0) {
                                     let line_vector = (end_x as i32 - start_x as i32, end_y as i32 - start_y as i32);
-                                    let braille_symbol = crate::buffer::choose_braille_symbol(line_vector); // (start_symbol, end_symbol)
+                                    let braille_symbol = buffer::choose_braille_symbol(line_vector); // (start_symbol, end_symbol)
                                     let line_start = (line_start.0 as u32, line_start.1 as u32);
                                     let line_end = (line_end.0 as u32, line_end.1 as u32);
                                     braille_buffer.append(braille_symbol, line_start, line_end);

@@ -9,6 +9,7 @@ use crossterm::{
     cursor,
     style
 };
+use crate::{map, buffer};
 
 pub struct Frontend {
     pub width: u16,
@@ -48,7 +49,7 @@ impl Frontend {
         self.flush();
     }
 
-    pub fn on_event(&self, max_zoom: u32, map: &crate::map::Map) -> ChangesType {
+    pub fn on_event(&self, max_zoom: u32, map: &map::Map) -> ChangesType {
         if poll(Duration::from_millis(100)).unwrap() {
             let mut changes = Changes {
                 coord: None,
@@ -92,7 +93,7 @@ impl Frontend {
         self.columns = columns;
     }
 
-    pub fn render_buffer(&mut self, buffer: Vec<crate::buffer::TerminalVal>) {
+    pub fn render_buffer(&mut self, buffer: Vec<buffer::TerminalVal>) {
         for term_val in buffer {
             let (x, y) = term_val.coord;
             self.stdout
