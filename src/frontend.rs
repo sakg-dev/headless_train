@@ -25,8 +25,8 @@ pub enum ChangesType {
 }
 
 pub struct Changes {
-    coord: Option<(f32, f32)>,
-    zoom: Option<u32>
+    pub coord: Option<(f32, f32)>,
+    pub zoom: Option<u32>
 }
 
 impl Frontend {
@@ -42,8 +42,10 @@ impl Frontend {
         }
     }
 
-    pub fn init(&self) {
+    pub fn init(&mut self) {
         terminal::enable_raw_mode().unwrap();
+        self.stdout.queue(cursor::Hide).unwrap();
+        self.flush();
     }
 
     pub fn on_event(&self, max_zoom: u32, map: &crate::map::Map) -> ChangesType {
@@ -90,7 +92,7 @@ impl Frontend {
         self.columns = columns;
     }
 
-    pub fn render_buffer(&self, buffer: Vec<crate::buffer::TerminalVal>) {
+    pub fn render_buffer(&mut self, buffer: Vec<crate::buffer::TerminalVal>) {
         for term_val in buffer {
             let (x, y) = term_val.coord;
             self.stdout
@@ -99,16 +101,17 @@ impl Frontend {
         }
     }
 
-    pub fn clear(&self) {
+    pub fn clear(&mut self) {
         self.stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
     }
 
-    pub fn flush(&self) {
+    pub fn flush(&mut self) {
         self.stdout.flush().unwrap();
     }
 
-    pub fn close(&self) {
+    pub fn close(&mut self) {
         self.stdout.queue(cursor::MoveTo(0,0)).unwrap();
+        self.stdout.queue(cursor::Show).unwrap();
         self.stdout.flush().unwrap();
         self.stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
         terminal::disable_raw_mode().unwrap();

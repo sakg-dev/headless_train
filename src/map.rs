@@ -12,7 +12,7 @@ pub struct Map {
     pub pixel_scale : f32
 }
 
-struct Tile {
+pub struct Tile {
     pos: (u32, u32),
     features: Vec<Feature>
 }
@@ -32,7 +32,7 @@ impl Map {
         }
     }
 
-    fn ll_to_tile_pos(&self) -> (f32, f32) {
+    pub fn ll_to_tile_pos(&self) -> (f32, f32) {
         let lat_rad = self.lat.to_radians();
         let n = 2_u32.pow(self.zoom) as f32; // n*n is number of tiles
         let x_tile = n * ((self.lon + 180.0) / 360.0);
@@ -80,14 +80,27 @@ impl Map {
         visible_tile_positions
     }
 
-    fn read_visible_tile_files(&self, dl_dir: PathBuf, visible_tile_positions: Vec<(u32, u32)>) -> Vec<Tile> {
-        let all_tile_files = utils::files_in_dir(dl_dir).unwrap();
-        let visible_tile_files = utils::filter_visible_tile_files(all_tile_files, visible_tile_positions); 
+    pub fn get_pos_from_file_path(&self, file_path: &PathBuf) -> (u32, u32) {
+        let pos_vec = file_path.file_prefix()
+            .unwrap().to_str()
+            .unwrap().split("-")
+            .map(|s| s.parse::<u32>()
+            .unwrap()).collect::<Vec<u32>>();
+
+        (pos_vec[0], pos_vec[1])
+    }
+
+    pub fn read_visible_tile_files(&self, dl_dir: PathBuf, visible_tile_positions: Vec<(u32, u32)>) -> Vec<Tile> {
+        let all_tile_files = crate::backend::files_in_dir(dl_dir).unwrap();
+        let visible_tile_files = all_tile_files.into_iter().filter(|f| {
+            let pos = self.get_pos_from_file_path(&f);
+            visible_tile_positions.contains(&pos)
+        }).collect::<Vec<PathBuf>>();
 
         let mut visible_tiles:Vec<Tile> = vec!();
         for visible_tile_file in visible_tile_files {
             let mut buf:Vec<u8> = vec!();
-            utils::read_file(&mut buf, &visible_tile_file);
+            crate::backend::read_file(&mut buf, &visible_tile_file);
 
             let reader = Reader::new(buf).unwrap();
             let layer_names = reader.get_layer_names().unwrap();
@@ -95,7 +108,7 @@ impl Map {
             let administrative_idx = layer_names.iter().position(|l| l.as_str() == "administrative");
 
             if let Some(idx) = administrative_idx {
-                let pos = utils::get_pos_from_file_path(&visible_tile_file);
+                let pos = self.get_pos_from_file_path(&visible_tile_file);
                 let features = reader.get_features(idx).unwrap();
                 let visible_tile = Tile {
                     pos: pos,
@@ -109,16 +122,16 @@ impl Map {
         visible_tiles
     }
 
-    fn calculate_stuff_on_each_visible_tile(&self, visible_tile_pos:(u32, u32), non_acc_center_tile_pos:(u32, u32), center_paddings:(u32, u32), half_width: f32, half_height: f32, pixel_to_col_ratio: f32, pixel_to_row_ratio: f32) -> (i32, i32) {
+    fn calculate_stuff_on_each_visible_tile(&self, visible_tile_pos:(u32, u32), non_acc_center_tile_pos:(u32, u32), center_paddings:(f32, f32), half_width: f32, half_height: f32, pixel_to_col_ratio: f32, pixel_to_row_ratio: f32) -> (i32, i32) {
         // top and left are negative | right and bottom are positive
         let relative_pos = (
-            (visible_tile_pos.x as i32) - (non_acc_center_tile_pos.x as i32),
-            (visible_tile_pos.y as i32) - (non_acc_center_tile_pos.y as i32)
+            (visible_tile_pos.0 as i32) - (non_acc_center_tile_pos.0 as i32),
+            (visible_tile_pos.1 as i32) - (non_acc_center_tile_pos.1 as i32)
         );
 
         // total space between the center and that tile(with direction)
-        let space_x = (relative_pos.x * self.pixel_scale as i32) as f32 - center_paddings.0;
-        let space_y = (relative_pos.y * self.pixel_scale as i32) as f32 - center_paddings.1;
+        let space_x = (relative_pos.0 * self.pixel_scale as i32) as f32 - center_paddings.0;
+        let space_y = (relative_pos.1 * self.pixel_scale as i32) as f32 - center_paddings.1;
 
         let diff_x = half_width + space_x;
         let diff_y = half_height + space_y;
@@ -151,30 +164,30 @@ impl Map {
         line_struct
     }
 
-    fn transform_visible_tiles_to_buffer(&self, visible_tiles: Vec<Tile>, center_tile_pos: &(f32, f32), mut braille_buffer: crate::buffer::BrailleBuffer, tile_extent: f32) {
+    pub fn transform_visible_tiles_to_buffer(&self, visible_tiles: Vec<Tile>, center_tile_pos: (f32, f32), braille_buffer: &mut crate::buffer::BrailleBuffer, tile_extent: f32, width:u16, height:u16, rows:u16, cols:u16) {
         let non_acc_center_tile_pos = (
-            center_tile_pos.x as u32,
-            center_tile_pos.y as u32
+            center_tile_pos.0 as u32,
+            center_tile_pos.1 as u32
         );
-        let half_width = (self.width / 2) as f32;
-        let half_height = (self.height / 2) as f32;
+        let half_width = (width / 2) as f32;
+        let half_height = (height / 2) as f32;
         let pixel_scale = self.pixel_scale as f32;
 
         // ratios
         let extent_to_pixel_ratio = pixel_scale / tile_extent;
-        let pixel_to_col_ratio = self.cols as f32/self.width as f32;
-        let pixel_to_row_ratio = self.rows as f32/self.height as f32;
+        let pixel_to_col_ratio = cols as f32/width as f32;
+        let pixel_to_row_ratio = rows as f32/height as f32;
 
         // let visible_tiles = vec!(&visible_tiles[1]); // TEMP
         for visible_tile in visible_tiles {
             let Tile {pos, features} = visible_tile;
 
             let center_paddings = (
-                self.pixel_scale * (center_tile_pos.x - center_tile_pos.x.trunc()),
-                self.pixel_scale * (center_tile_pos.y - center_tile_pos.y.trunc())
+                self.pixel_scale * (center_tile_pos.0 - center_tile_pos.0.trunc()),
+                self.pixel_scale * (center_tile_pos.1 - center_tile_pos.1.trunc())
             );
 
-            let (left_pos, top_pos) = self.calculate_stuff_on_each_visible_tile(&pos, &non_acc_center_tile_pos, &center_paddings, half_width, half_height, pixel_to_col_ratio, pixel_to_row_ratio);
+            let (left_pos, top_pos) = self.calculate_stuff_on_each_visible_tile(pos, non_acc_center_tile_pos, center_paddings, half_width, half_height, pixel_to_col_ratio, pixel_to_row_ratio);
 
             /* Things:
              * "extent" in TileJSON: smwhat like bound, in epsg:3857(meter), tells us total area it covers: 
@@ -223,7 +236,7 @@ impl Map {
                                 // LATER_TODO: what if line start is negative but end is positive or vice versa?
                                 if (line_start.0 > 0 && line_start.1 > 0) && (line_end.0 > 0 && line_end.1 > 0) {
                                     let line_vector = (end_x as i32 - start_x as i32, end_y as i32 - start_y as i32);
-                                    let braille_symbol = self.choose_braille_symbol(line_vector); // (start_symbol, end_symbol)
+                                    let braille_symbol = crate::buffer::choose_braille_symbol(line_vector); // (start_symbol, end_symbol)
                                     let line_start = (line_start.0 as u32, line_start.1 as u32);
                                     let line_end = (line_end.0 as u32, line_end.1 as u32);
                                     braille_buffer.append(braille_symbol, line_start, line_end);

@@ -1,3 +1,4 @@
+use crate::config::{MAX_LINE_COORD_NEGATIVE, MAX_LINE_COORD};
 pub struct TerminalVal {
     pub value: char,
     pub coord: (u32, u32) // col, row
@@ -8,7 +9,7 @@ pub struct BrailleBuffer {
 }
 
 impl BrailleBuffer {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             buffer: vec!()
         }
@@ -47,7 +48,7 @@ impl BrailleBuffer {
         }
     }
 
-    fn append(&mut self, braille_symbol: (char, char), line_start: (u32, u32), line_end: (u32, u32)) {
+    pub fn append(&mut self, braille_symbol: (char, char), line_start: (u32, u32), line_end: (u32, u32)) {
         let start_symbol = self.append_or_merge_symbol(braille_symbol.0, line_start);
         let end_symbol = self.append_or_merge_symbol(braille_symbol.1, line_end);
 
@@ -65,21 +66,21 @@ impl BrailleBuffer {
     }
 }
 
-fn choose_braille_symbol(line_vector:(i32, i32), max_line_coord: i32, max_line_coord_negative: i32) -> (char, char) {
+pub fn choose_braille_symbol(line_vector:(i32, i32)) -> (char, char) {
     match line_vector {
-        (1..=max_line_coord, 0)                                      => ('⠒', '⠒'),
-        (max_line_coord_negative..=-1, 0)                            => ('⠒', '⠒'),
-        (0, max_line_coord_negative..=-1)                            => ('⠘', '⠸'),
-        (0, 1..max_line_coord)                                       => ('⢠', '⠸'),
-        (1..=max_line_coord, 1..=max_line_coord)                     => ('⢄', '⢁'),
-        (1..max_line_coord, max_line_coord_negative..=-1)            => ('⠊', '⡈'),
-        (max_line_coord_negative..=1, 1..max_line_coord)             => ('⠊', '⡈'),
-        (max_line_coord_negative..=-1, max_line_coord_negative..=-1) => ('⠑', '⢁'),
+        (1..=MAX_LINE_COORD, 0)                                      => ('⠒', '⠒'),
+        (MAX_LINE_COORD_NEGATIVE..=-1, 0)                            => ('⠒', '⠒'),
+        (0, MAX_LINE_COORD_NEGATIVE..=-1)                            => ('⠘', '⠸'),
+        (0, 1..MAX_LINE_COORD)                                       => ('⢠', '⠸'),
+        (1..=MAX_LINE_COORD, 1..=MAX_LINE_COORD)                     => ('⢄', '⢁'),
+        (1..MAX_LINE_COORD, MAX_LINE_COORD_NEGATIVE..=-1)            => ('⠊', '⡈'),
+        (MAX_LINE_COORD_NEGATIVE..=-1, 1..MAX_LINE_COORD)             => ('⠊', '⡈'),
+        (MAX_LINE_COORD_NEGATIVE..=-1, MAX_LINE_COORD_NEGATIVE..=-1) => ('⠑', '⢁'),
         _                                                            => ('✕', '✕')
     }
 }
 
-fn _braille_symbol_generator(visible_holes: Vec<u16>) {
+pub fn _braille_symbol_generator(visible_holes: Vec<u16>) {
     // 1    4
     // 2    5
     // 3    6
