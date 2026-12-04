@@ -1,10 +1,25 @@
-use std::f32::consts::PI;
+use std::{
+    f32::consts::PI,
+    path::PathBuf
+};
+use mvt_reader::{Reader, feature::{Feature}};
+use geo_types::{geometry::{Line, Coord}};
 
 pub struct Map {
     pub zoom        : u32,
     pub lat         : f32,
     pub lon         : f32,
     pub pixel_scale : f32
+}
+
+struct Tile {
+    pos: (u32, u32),
+    features: Vec<Feature>
+}
+
+struct LineInTerminal {
+    start: (u32, u32), // x_col, y_row
+    end: (u32, u32)
 }
 
 impl Map {
@@ -31,7 +46,7 @@ impl Map {
         let half_window_height = height / 2.0;
         let (center_tile_pos_x, center_tile_pos_y) = center_tile_pos;
 
-        // PIXEL_SCALE * padding_in_fraction = padding in pixels
+        // pixel_scale * padding_in_fraction = padding in pixels
         let l_padding = self.pixel_scale * (center_tile_pos_x - center_tile_pos_x.trunc());
         let t_padding = self.pixel_scale * (center_tile_pos_y - center_tile_pos_y.trunc());
 
@@ -94,16 +109,16 @@ impl Map {
         visible_tiles
     }
 
-    fn calculate_stuff_on_each_visible_tile(&self, visible_tile_pos: &TileGridPos, non_acc_center_tile_pos: &TileGridPos, center_paddings: &Paddings, half_width: f32, half_height: f32, pixel_to_col_ratio: f32, pixel_to_row_ratio: f32) -> (i32, i32) {
+    fn calculate_stuff_on_each_visible_tile(&self, visible_tile_pos:(u32, u32), non_acc_center_tile_pos:(u32, u32), center_paddings:(u32, u32), half_width: f32, half_height: f32, pixel_to_col_ratio: f32, pixel_to_row_ratio: f32) -> (i32, i32) {
         // top and left are negative | right and bottom are positive
-        let relative_pos = TileGridRelativePos {
-            x: (visible_tile_pos.x as i32) - (non_acc_center_tile_pos.x as i32),
-            y: (visible_tile_pos.y as i32) - (non_acc_center_tile_pos.y as i32)
-        };
+        let relative_pos = (
+            (visible_tile_pos.x as i32) - (non_acc_center_tile_pos.x as i32),
+            (visible_tile_pos.y as i32) - (non_acc_center_tile_pos.y as i32)
+        );
 
         // total space between the center and that tile(with direction)
-        let space_x = (relative_pos.x * PIXEL_SCALE as i32) as f32 - center_paddings.x;
-        let space_y = (relative_pos.y * PIXEL_SCALE as i32) as f32 - center_paddings.y;
+        let space_x = (relative_pos.x * self.pixel_scale as i32) as f32 - center_paddings.0;
+        let space_y = (relative_pos.y * self.pixel_scale as i32) as f32 - center_paddings.1;
 
         let diff_x = half_width + space_x;
         let diff_y = half_height + space_y;
@@ -136,17 +151,14 @@ impl Map {
         line_struct
     }
 
-    fn render_visible_tiles(&self, visible_tiles: Vec<Tile>, center_tile_pos: &TileGridAccuratePos, mut braille_buffer: BrailleBuffer, mut stdout: &Stdout) {
-        stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
-
-        let non_acc_center_tile_pos = TileGridPos {
-            x: center_tile_pos.x as u32,
-            y: center_tile_pos.y as u32
-        };
+    fn transform_visible_tiles_to_buffer(&self, visible_tiles: Vec<Tile>, center_tile_pos: &(f32, f32), mut braille_buffer: crate::buffer::BrailleBuffer, tile_extent: f32) {
+        let non_acc_center_tile_pos = (
+            center_tile_pos.x as u32,
+            center_tile_pos.y as u32
+        );
         let half_width = (self.width / 2) as f32;
         let half_height = (self.height / 2) as f32;
-        let tile_extent = TILE_EXTENT as f32;
-        let pixel_scale = PIXEL_SCALE as f32;
+        let pixel_scale = self.pixel_scale as f32;
 
         // ratios
         let extent_to_pixel_ratio = pixel_scale / tile_extent;
@@ -156,7 +168,12 @@ impl Map {
         // let visible_tiles = vec!(&visible_tiles[1]); // TEMP
         for visible_tile in visible_tiles {
             let Tile {pos, features} = visible_tile;
-            let center_paddings = utils::get_paddings(center_tile_pos, PIXEL_SCALE);
+
+            let center_paddings = (
+                self.pixel_scale * (center_tile_pos.x - center_tile_pos.x.trunc()),
+                self.pixel_scale * (center_tile_pos.y - center_tile_pos.y.trunc())
+            );
+
             let (left_pos, top_pos) = self.calculate_stuff_on_each_visible_tile(&pos, &non_acc_center_tile_pos, &center_paddings, half_width, half_height, pixel_to_col_ratio, pixel_to_row_ratio);
 
             /* Things:
@@ -218,12 +235,5 @@ impl Map {
                 }
             }
         }
-        for term_val in braille_buffer.buffer {
-            let TerminalVal {value, coord} = term_val;
-            stdout
-                .queue(cursor::MoveTo(coord.0 as u16, coord.1 as u16)).unwrap()
-                .queue(style::Print(value)).unwrap();
-        }
-        stdout.flush().unwrap();
     }
 }

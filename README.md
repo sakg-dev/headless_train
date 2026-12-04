@@ -2,7 +2,7 @@
 A terminal based, interactive map that fetches train open data and show them as points in the map, when selected, gives more info abt the train
 
 ## Steps:
-- [ ] Interactive Terminal Map
+- [x] Interactive Terminal Map
     - [x] Setting up constants, do calculations to figure out which Vector tiles to fetch
     - [x] Fetch Vector tiles
     - [x] Read PBF file and parse Vector Tile
@@ -10,5 +10,10 @@ A terminal based, interactive map that fetches train open data and show them as 
     - [x] Turn each feature into ascii
     - [x] Render
     - [x] Add controls
-    - [ ] Optimize
-- [ ] Add & Update live train data
+- [ ] Structured Code
+- [ ] Optimization
+- [ ] Live Train data
+    - [ ] Have a unified way from multiple source for multiple countries
+    - [ ] show as points in the buffer
+    - [ ] make it searchable and visually good
+    - [ ] when clicks, open a side panel with info and closes when esc

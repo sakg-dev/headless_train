@@ -1,10 +1,10 @@
-struct TerminalVal {
-    value: char,
-    coord: (u32, u32) // col, row
+pub struct TerminalVal {
+    pub value: char,
+    pub coord: (u32, u32) // col, row
 }
 
-struct BrailleBuffer {
-    buffer: Vec<TerminalVal>
+pub struct BrailleBuffer {
+    pub buffer: Vec<TerminalVal>
 }
 
 impl BrailleBuffer {
@@ -65,16 +65,16 @@ impl BrailleBuffer {
     }
 }
 
-fn choose_braille_symbol(&self, line_vector:(i32, i32)) -> (char, char) {
+fn choose_braille_symbol(line_vector:(i32, i32), max_line_coord: i32, max_line_coord_negative: i32) -> (char, char) {
     match line_vector {
-        (1..=MAX_LINE_COORD, 0)                                      => ('⠒', '⠒'),
-        (MAX_LINE_COORD_NEGATIVE..=-1, 0)                            => ('⠒', '⠒'),
-        (0, MAX_LINE_COORD_NEGATIVE..=-1)                            => ('⠘', '⠸'),
-        (0, 1..MAX_LINE_COORD)                                       => ('⢠', '⠸'),
-        (1..=MAX_LINE_COORD, 1..=MAX_LINE_COORD)                     => ('⢄', '⢁'),
-        (1..MAX_LINE_COORD, MAX_LINE_COORD_NEGATIVE..=-1)            => ('⠊', '⡈'),
-        (MAX_LINE_COORD_NEGATIVE..=1, 1..MAX_LINE_COORD)             => ('⠊', '⡈'),
-        (MAX_LINE_COORD_NEGATIVE..=-1, MAX_LINE_COORD_NEGATIVE..=-1) => ('⠑', '⢁'),
+        (1..=max_line_coord, 0)                                      => ('⠒', '⠒'),
+        (max_line_coord_negative..=-1, 0)                            => ('⠒', '⠒'),
+        (0, max_line_coord_negative..=-1)                            => ('⠘', '⠸'),
+        (0, 1..max_line_coord)                                       => ('⢠', '⠸'),
+        (1..=max_line_coord, 1..=max_line_coord)                     => ('⢄', '⢁'),
+        (1..max_line_coord, max_line_coord_negative..=-1)            => ('⠊', '⡈'),
+        (max_line_coord_negative..=1, 1..max_line_coord)             => ('⠊', '⡈'),
+        (max_line_coord_negative..=-1, max_line_coord_negative..=-1) => ('⠑', '⢁'),
         _                                                            => ('✕', '✕')
     }
 }
@@ -99,6 +99,5 @@ fn _braille_symbol_generator(visible_holes: Vec<u16>) {
         }
     }
     let symbol = String::from_utf16(&[utf_bytes]).unwrap();
-    println!("{symbol}");
-    thread::sleep(Duration::from_secs(5));
+    panic!("{symbol}"); // panic so that we can see this
 }
