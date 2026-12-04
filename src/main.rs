@@ -35,7 +35,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     map.lon = coord.1;
                 }
                 if let Some(zoom) = changes.zoom {
-                    map.zoom = zoom
+                    if zoom <= MAX_ZOOM {
+                        map.zoom = zoom
+                    }
+                    // else max zoom reached
                 }
 
                 // NOTE: here we haven't explicitely did resize event as that would take much

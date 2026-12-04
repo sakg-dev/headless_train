@@ -57,7 +57,7 @@ impl Frontend {
             };
             let mut quit = false;
 
-            let move_by = (max_zoom - map.zoom) as f32 / 5.0;
+            let move_by = ((max_zoom + 1) - map.zoom) as f32 / 5.0;
 
             match read().unwrap() {
                 Event::Key(event) => match event.code {
