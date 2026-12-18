@@ -2,6 +2,7 @@ mod frontend;
 mod backend;
 mod buffer;
 mod map;
+mod data;
 mod config; use config::*;
 
 fn render(map: &map::Map, frontend: &mut frontend::Frontend) -> Result<(), Box<dyn std::error::Error>> {
@@ -24,6 +25,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut frontend = frontend::Frontend::new();
     frontend.init();
     let mut map = map::Map::new(INITIAL_ZOOM, INITIAL_LAT, INITIAL_LON, PIXEL_SCALE as f32);
+
+    let data= backend::get_req(format!("{TRAIN_SOURCE}/api/live/realtime?source=all"));
+    let data = data::parse_data(data);
+
     render(&map, &mut frontend)?; // first render
 
     loop {

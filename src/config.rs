@@ -12,3 +12,5 @@ pub const PIXEL_SCALE:u32 = 256;
 
 pub const MAX_LINE_COORD:i32 = 99;
 pub const MAX_LINE_COORD_NEGATIVE:i32 = -99;
+
+pub const TRAIN_SOURCE:&str = "https://trainstracking.com";

@@ -5,6 +5,9 @@ use std::{
     fs,
     io::Read
 };
+use std::collections::HashMap;
+use serde_json;
+use reqwest;
 use downloader::{Download, downloader::Builder, Error as Dl_Error};
 
 fn get_env_var(name: &str) -> String {
@@ -66,4 +69,35 @@ pub fn create_and_get_dl_dir(zoom:u32) -> PathBuf {
     }
 
     dl_dir
+}
+
+// struct Train {
+//     id: String,
+//     trainCode: String,
+//     name: String,
+//     status: String,
+//     lat: f32,
+//     lon: f32,
+//     direcition: String,
+//     delay: u32,
+//     nextStation: String,
+//     country: String,
+//     platform: Option<String>,
+//     scheduledDep: String,
+//     to: String,
+//     from: String,
+//     lastUpdated: String
+// }
+// #[derive(Deserialize)]
+// struct TrainJson {
+//     trains: Vec<Train>,
+//     sources: HashMap<String, Source>,
+//     liveCountries: Vec<String>,
+//     stats: Stats,
+//     fetchedAt: String
+// }
+
+pub fn get_req(url: String) -> String {
+    // reqwest::blocking::get(url).unwrap().json::<TrainJson>().unwrap()
+    reqwest::blocking::get(url).unwrap().text().unwrap()
 }

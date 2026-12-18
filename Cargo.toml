@@ -8,3 +8,5 @@ crossterm = "0.29.0"
 downloader = "0.2.8"
 geo-types = "0.7.20"
 mvt-reader = "2.5.0"
+reqwest = { version= "0.13.5", features= ["blocking"] }
+serde_json = "1.0.157"
