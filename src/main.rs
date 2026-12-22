@@ -3,20 +3,24 @@ mod backend;
 mod buffer;
 mod map;
 mod data;
+mod braille;
 mod config; use config::*;
 
-fn render(map: &map::Map, frontend: &mut frontend::Frontend) -> Result<(), Box<dyn std::error::Error>> {
+fn render(map: &map::Map, frontend: &mut frontend::Frontend, mut map_buffer: &mut buffer::Buffer) -> Result<(), Box<dyn std::error::Error>> {
     let center_tile_pos = map.ll_to_tile_pos();
     let visible_tile_positions = map.get_visible_tile_positions(center_tile_pos, frontend.width as f32, frontend.height as f32);
     let dl_dir = backend::download_visible_tile_files(&visible_tile_positions, map.zoom, SOURCE, DOWNLOAD_TIMEOUT, PARALLEL_DOWNLOAD_LIMIT);
-    let mut braille_buffer = buffer::BrailleBuffer::new();
 
     let visible_tiles = map.read_visible_tile_files(dl_dir, visible_tile_positions);
-    map.transform_visible_tiles_to_buffer(visible_tiles, center_tile_pos, &mut braille_buffer, TILE_EXTENT as f32, frontend.width, frontend.height, frontend.rows, frontend.columns);
+    map.transform_visible_tiles_to_buffer(visible_tiles, center_tile_pos, &mut map_buffer, TILE_EXTENT as f32, frontend.width, frontend.height, frontend.rows, frontend.columns);
 
     frontend.clear();
-    frontend.render_buffer(braille_buffer.buffer);
+
+    frontend.render_buffer(map_buffer.buffer.clone());
+
     frontend.flush();
+
+    &map_buffer.clear();
 
     Ok(())
 }
@@ -29,7 +33,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let data= backend::get_req(format!("{TRAIN_SOURCE}/api/live/realtime?source=all"));
     let data = data::parse_data(data);
 
-    render(&map, &mut frontend)?; // first render
+    let mut map_buffer = buffer::Buffer::new();
+    // let mut map_buffer = buffer::Buffer::new();
+
+    render(&map, &mut frontend, &mut map_buffer)?; // first render
 
     loop {
         let changes_type = frontend.on_event(MAX_ZOOM, &map);
@@ -49,7 +56,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 // NOTE: here we haven't explicitely did resize event as that would take much
                 // resource everytime, instead when other events happen, it recalculates
                 frontend.recalculate_window_size();
-                render(&map, &mut frontend)?;
+                render(&map, &mut frontend, &mut map_buffer)?;
             },
             frontend::ChangesType::Quit => break,
             frontend::ChangesType::None => ()
