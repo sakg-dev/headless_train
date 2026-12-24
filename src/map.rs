@@ -33,15 +33,6 @@ impl Map {
         }
     }
 
-    pub fn ll_to_tile_pos(&self) -> (f32, f32) {
-        let lat_rad = self.lat.to_radians();
-        let n = 2_u32.pow(self.zoom) as f32; // n*n is number of tiles
-        let x_tile = n * ((self.lon + 180.0) / 360.0);
-        let y_tile = n * (1.0 - ((lat_rad.tan() + (1.0/lat_rad.cos())).ln() / PI)) / 2.0;
-
-        (x_tile, y_tile)
-    }
-
     pub fn get_visible_tile_positions(&self, center_tile_pos: (f32, f32), width: f32, height: f32) -> Vec<(u32, u32)> {
         let half_window_width  = width / 2.0;
         let half_window_height = height / 2.0;
@@ -243,8 +234,8 @@ impl Map {
 
                                     let start_symbol = self.append_or_merge_symbol(map_buffer, braille_symbol.0, line_start);
                                     let end_symbol   = self.append_or_merge_symbol(map_buffer, braille_symbol.1, line_end);
-                                    map_buffer.append(braille_symbol.0, line_start);
-                                    map_buffer.append(braille_symbol.1, line_end);
+                                    map_buffer.append(start_symbol, line_start);
+                                    map_buffer.append(end_symbol, line_end);
                                 }
                             }
                         }
@@ -272,4 +263,13 @@ impl Map {
             None => symbol_to_add
         }
     }
+}
+
+pub fn ll_to_tile_pos(zoom: u32, lat: f32, lon: f32) -> (f32, f32) {
+    let lat_rad = lat.to_radians();
+    let n = 2_u32.pow(zoom) as f32; // n*n is number of tiles
+    let x_tile = n * ((lon + 180.0) / 360.0);
+    let y_tile = n * (1.0 - ((lat_rad.tan() + (1.0/lat_rad.cos())).ln() / PI)) / 2.0;
+
+    (x_tile, y_tile)
 }
