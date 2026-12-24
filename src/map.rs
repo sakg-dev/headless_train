@@ -2,7 +2,7 @@ use std::{
     f32::consts::PI,
     path::PathBuf
 };
-use mvt_reader::{Reader, feature::{Feature}};
+use mvt_reader::{Reader, feature::{Feature, Value}};
 use geo_types::{geometry::{Line, Coord}};
 use crate::{backend, buffer, braille};
 
@@ -189,58 +189,62 @@ impl Map {
              */
             // let features = vec!(<Feature as Clone>::clone(&features[0]), <Feature as Clone>::clone(&features[1])); // TEMP
             for feature in features {
-                match feature.geometry {
-                    geo_types::Geometry::MultiPolygon(ref multi_polygon) => {
-                        for polygon in multi_polygon.iter() {
-                            let rings = polygon.clone().into_inner();
-                            let exterior_ring = rings.0;
-                            let interior_rings = rings.1;
-                            if interior_rings.len() > 0 {
-                                continue // LATER_TODO: handle it later
-                            }
+                if let Value::UInt(lvl) = &feature.properties.unwrap()["level"] {
+                    if *lvl == 0 || *lvl == 1 {
+                        match feature.geometry {
+                            geo_types::Geometry::MultiPolygon(ref multi_polygon) => {
+                                for polygon in multi_polygon.iter() {
+                                    let rings = polygon.clone().into_inner();
+                                    let exterior_ring = rings.0;
+                                    let interior_rings = rings.1;
+                                    if interior_rings.len() > 0 {
+                                        continue // LATER_TODO: handle it later
+                                    }
 
-                            let mut lines = vec!();
-                            for line in exterior_ring.lines() {
-                                let Line {start, end} = line;
-                                // Coords: 4160 - max, -64 - min
-                                if ((start.x < 0.0) | (end.x > tile_extent)) | ((start.y < 0.0) | (end.y > tile_extent)) {
-                                    continue // LATER_TODO: handle buffer thing later
+                                    let mut lines = vec!();
+                                    for line in exterior_ring.lines() {
+                                        let Line {start, end} = line;
+                                        // Coords: 4160 - max, -64 - min
+                                        if ((start.x < 0.0) | (end.x > tile_extent)) | ((start.y < 0.0) | (end.y > tile_extent)) {
+                                            continue // LATER_TODO: handle buffer thing later
+                                        }
+                                        let line_struct = self.polygon_line_internal_tile_coord_to_terminal_coord(start, end, extent_to_pixel_ratio, pixel_to_col_ratio, pixel_to_row_ratio);
+                                        lines.push(line_struct);
+                                    }
+
+                                    // filter
+                                    let lines = lines.iter().filter(|l|l.start!=l.end).collect::<Vec<_>>(); // start=end
+                                    let mut i = 0; // filter reverse lines([start,end], [end,start]<-- rmv 2nd)
+                                    let lines = lines.iter().filter(|l| { if i == 0 { i += 1; true } else { let prev_l = lines[i-1]; i += 1; !(prev_l.start == l.end && prev_l.end == l.start) }}).collect::<Vec<_>>(); // what if its 1+ unit reverse? LATER_TODO
+
+                                    if lines.len() == 0 { continue }
+
+                                    // LATER_TODO: we have 4 rows and 2 cols in one term block so we can have 2 in one block (vertically)
+                                    for line in lines {
+                                        let (start_x, start_y) = line.start;
+                                        let (end_x, end_y) = line.end;
+                                        let line_start = (start_x as i32 + left_pos, start_y as i32 + top_pos);
+                                        let line_end = (end_x as i32 + left_pos, end_y as i32 + top_pos);
+
+                                        // if line_start or line_end is negative so we eliminate it
+                                        // LATER_TODO: what if line start is negative but end is positive or vice versa?
+                                        if (line_start.0 > 0 && line_start.1 > 0) && (line_end.0 > 0 && line_end.1 > 0) {
+                                            let line_vector = (end_x as i32 - start_x as i32, end_y as i32 - start_y as i32);
+                                            let braille_symbol = braille::choose_braille_symbol(line_vector); // (start_symbol, end_symbol)
+                                            let line_start = (line_start.0 as u32, line_start.1 as u32);
+                                            let line_end = (line_end.0 as u32, line_end.1 as u32);
+
+                                            let start_symbol = self.append_or_merge_symbol(map_buffer, braille_symbol.0, line_start);
+                                            let end_symbol   = self.append_or_merge_symbol(map_buffer, braille_symbol.1, line_end);
+                                            map_buffer.append(start_symbol, line_start);
+                                            map_buffer.append(end_symbol, line_end);
+                                        }
+                                    }
                                 }
-                                let line_struct = self.polygon_line_internal_tile_coord_to_terminal_coord(start, end, extent_to_pixel_ratio, pixel_to_col_ratio, pixel_to_row_ratio);
-                                lines.push(line_struct);
-                            }
-
-                            // filter
-                            let lines = lines.iter().filter(|l|l.start!=l.end).collect::<Vec<_>>(); // start=end
-                            let mut i = 0; // filter reverse lines([start,end], [end,start]<-- rmv 2nd)
-                            let lines = lines.iter().filter(|l| { if i == 0 { i += 1; true } else { let prev_l = lines[i-1]; i += 1; !(prev_l.start == l.end && prev_l.end == l.start) }}).collect::<Vec<_>>(); // what if its 1+ unit reverse? LATER_TODO
-
-                            if lines.len() == 0 { continue }
-
-                            // LATER_TODO: we have 4 rows and 2 cols in one term block so we can have 2 in one block (vertically)
-                            for line in lines {
-                                let (start_x, start_y) = line.start;
-                                let (end_x, end_y) = line.end;
-                                let line_start = (start_x as i32 + left_pos, start_y as i32 + top_pos);
-                                let line_end = (end_x as i32 + left_pos, end_y as i32 + top_pos);
-
-                                // if line_start or line_end is negative so we eliminate it
-                                // LATER_TODO: what if line start is negative but end is positive or vice versa?
-                                if (line_start.0 > 0 && line_start.1 > 0) && (line_end.0 > 0 && line_end.1 > 0) {
-                                    let line_vector = (end_x as i32 - start_x as i32, end_y as i32 - start_y as i32);
-                                    let braille_symbol = braille::choose_braille_symbol(line_vector); // (start_symbol, end_symbol)
-                                    let line_start = (line_start.0 as u32, line_start.1 as u32);
-                                    let line_end = (line_end.0 as u32, line_end.1 as u32);
-
-                                    let start_symbol = self.append_or_merge_symbol(map_buffer, braille_symbol.0, line_start);
-                                    let end_symbol   = self.append_or_merge_symbol(map_buffer, braille_symbol.1, line_end);
-                                    map_buffer.append(start_symbol, line_start);
-                                    map_buffer.append(end_symbol, line_end);
-                                }
-                            }
+                            },
+                            _ => panic!("we can't handle it")
                         }
-                    },
-                    _ => panic!("we can't handle it")
+                    }
                 }
             }
         }
