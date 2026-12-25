@@ -42,7 +42,7 @@ impl PinList {
             let data::Train { name, to, from, .. } = pin_data;
             let bg = if self.hovered_pin_idx == idx as u32 { Some((255, 255, 0)) } else { None };
             append_string(name.to_string(), &mut panel_buffer, &mut line, &mut col, bb, bg);
-            append_string(format!("{from} <{}> {to}", "-".repeat((bb.1.0 - bb.0.0 - 2 - from.len() as u32 - to.len() as u32 - 4) as usize)), &mut panel_buffer, &mut line, &mut col, bb, bg);
+            append_string(format!("{from} {}> {to}", "-".repeat((bb.1.0 - bb.0.0 - 2 - from.len() as u32 - to.len() as u32 - 3) as usize)), &mut panel_buffer, &mut line, &mut col, bb, bg);
             append_string(format!("{}", "-".repeat((bb.1.0 - bb.0.0 - 2) as usize)), &mut panel_buffer, &mut line, &mut col, bb, None);
         }
     }
@@ -95,6 +95,37 @@ impl PinView {
         // Scheduled_departure
         // Last_updated
 
+        let data = &self.pin_data;
+
+        append_string(format!("{}{}{}", data.train_code, " ".repeat((bb.1.0 - bb.0.0 - 2 - data.train_code.len() as u32 - data.status.len() as u32) as usize), data.status), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(format!("{}", data.name), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(String::new(), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(format!("{} {}> {}", data.from, "-".repeat((bb.1.0 - bb.0.0 - 2 - data.from.len() as u32 - data.to.len() as u32 - 3) as usize), data.to), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(String::new(), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(format!("Delay: 15 min{}Direction: {}", " ".repeat((bb.1.0 - bb.0.0 - 2 - data.direction.len() as u32 - 24) as usize), data.direction), &mut panel_buffer, &mut line, &mut col, bb, None); // TODO: isn't using delay as we need to cnvrt time to english igb
+
+        let next_station = data.next_station.clone().unwrap_or("unavailable".to_string());
+        let platform = data.platform.clone().unwrap_or("unavailable".to_string());
+        append_string(format!("Next Station: {}{}Platform: {}", next_station, " ".repeat((bb.1.0 - bb.0.0 - 2 - next_station.len() as u32 - platform.len() as u32 - 24) as usize), platform), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(String::new(), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(format!("Location Coords: {}, {}", data.lat.unwrap_or(0.0), data.lng.unwrap_or(0.0)), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(String::new(), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(format!("Country: {}", data.country), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(format!("Train Id: {}", data.id), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(format!("Scheduled Departure: {}", data.scheduled_dep.clone().unwrap_or("unavailable".to_string())), &mut panel_buffer, &mut line, &mut col, bb, None);
+
+        append_string(format!("Last Updated: {}", data.last_updated.clone().unwrap_or("unavailable".to_string())), &mut panel_buffer, &mut line, &mut col, bb, None);
 
         // dbg!(&self.pin_data);
         // panic!();

@@ -53,7 +53,7 @@ pub fn parse_data(data: String) -> Data {
             country: to_string(&train["country"]).unwrap(),
             platform: to_string(&train["platform"]),
             scheduled_dep: to_string(&train["scheduledDep"]),
-            last_updated: to_string(&train["last_updated"])
+            last_updated: to_string(&train["lastUpdated"])
         };
         trains.push(train);
     }
