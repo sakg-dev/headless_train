@@ -51,8 +51,9 @@ impl Pins {
         let mut visible_normalized_lead_pins_id = vec!();
         for (term_pos, normalized_ids) in &visible_data_pins {
             // choosing last one but change LATER_TODO
-            visible_normalized_lead_pins_id.push(normalized_ids[normalized_ids.len() - 1].clone());
-            data_pin_buffer.append('●', *term_pos);
+            let lead_pin = normalized_ids[normalized_ids.len() - 1].clone();
+            if Some(&lead_pin) == self.hovered_pin_id.as_ref() { data_pin_buffer.append('●', *term_pos, Some((255, 255, 0))); } else { data_pin_buffer.append('●', *term_pos, None); }
+            visible_normalized_lead_pins_id.push(lead_pin);
         }
 
         self.visible_data_pins = visible_data_pins;
@@ -60,10 +61,6 @@ impl Pins {
     }
 
     pub fn increament_hovered_pin_id(&self) -> String {
-        // dbg!(&self.hovered_pin_id);
-        // dbg!(&self.visible_data_pins);
-        // panic!();
-        // idx = prev_hovered_pin_id_idx + 1;
         let hovered_pin_id_idx = if let Some(p_hovered_pin_id) = &self.hovered_pin_id {
             self.visible_normalized_lead_pins_id.iter().position(|n_l_id|n_l_id == p_hovered_pin_id).unwrap()
         } else {

@@ -56,6 +56,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     frontend.recalculate_window_size();
                     render(&map, &mut frontend, &mut map_buffer, &data, &mut data_pin_buffer, &mut pins)?;
+                } else if let frontend::Change::Pin(p_change) = change {
+                    if let frontend::PinChange::HoveredPin(hp_id) = p_change {
+                        pins.hovered_pin_id = Some(hp_id);
+                        render(&map, &mut frontend, &mut map_buffer, &data, &mut data_pin_buffer, &mut pins);
+                    }
                 }
             },
             frontend::Action::Quit => break,

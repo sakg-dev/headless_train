@@ -7,7 +7,7 @@ use crossterm::{
     terminal::{self, WindowSize},
     QueueableCommand,
     cursor,
-    style
+    style::{self, Stylize}
 };
 use crate::{map, buffer, pins};
 
@@ -91,9 +91,14 @@ impl Frontend {
     pub fn render_buffer(&mut self, buffer: Vec<buffer::TerminalVal>) {
         for term_val in buffer {
             let (x, y) = term_val.coord;
-            self.stdout
-                .queue(cursor::MoveTo(x as u16, y as u16)).unwrap()
-                .queue(style::Print(term_val.value)).unwrap();
+            self.stdout.queue(cursor::MoveTo(x as u16, y as u16)).unwrap();
+
+            if let Some(rgb) = term_val.bg {
+                let (r, g, b) = rgb;
+                self.stdout.queue(style::PrintStyledContent(term_val.value.on(style::Color::Rgb{r:r, g:g, b:b}))).unwrap();
+            } else {
+                self.stdout.queue(style::Print(term_val.value)).unwrap();
+            }
         }
     }
 

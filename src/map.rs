@@ -236,8 +236,8 @@ impl Map {
 
                                             let start_symbol = self.append_or_merge_symbol(map_buffer, braille_symbol.0, line_start);
                                             let end_symbol   = self.append_or_merge_symbol(map_buffer, braille_symbol.1, line_end);
-                                            map_buffer.append(start_symbol, line_start);
-                                            map_buffer.append(end_symbol, line_end);
+                                            map_buffer.append(start_symbol, line_start, None);
+                                            map_buffer.append(end_symbol, line_end, None);
                                         }
                                     }
                                 }
