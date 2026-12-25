@@ -62,15 +62,29 @@ impl Pins {
         }
 
         self.visible_data_pins = visible_data_pins;
-        self.visible_normalized_lead_pins_id = visible_normalized_lead_pins_id;
+        // if self.visible_normalized_lead_pins_id.len() != 0 as usize {
+        //     dbg!(&self.visible_normalized_lead_pins_id, visible_normalized_lead_pins_id);
+        //     panic!();
+        // }
+
+        // it is shuffled everytime so if contents inside aren't changed so don't change it
+        if !self.visible_normalized_lead_pins_id.iter().find(|nlp_id| visible_normalized_lead_pins_id.contains(nlp_id)).is_some() {
+            self.visible_normalized_lead_pins_id = visible_normalized_lead_pins_id 
+        }
     }
 
     pub fn increament_hovered_pin_id(&self) -> String {
         let hovered_pin_id_idx = if let Some(p_hovered_pin_id) = &self.hovered_pin_id {
-            self.visible_normalized_lead_pins_id.iter().position(|n_l_id|n_l_id == p_hovered_pin_id).unwrap()
+            let prev_hovered_pid_idx = self.visible_normalized_lead_pins_id.iter().position(|n_l_id|n_l_id == p_hovered_pin_id).unwrap();
+            if prev_hovered_pid_idx == self.visible_normalized_lead_pins_id.len() - 1 {
+                0
+            } else {
+                prev_hovered_pid_idx + 1
+            }
         } else {
             0
         };
+        // if hovered_pin_id_idx != 0 { panic!("{}", hovered_pin_id_idx) }
         self.visible_normalized_lead_pins_id[hovered_pin_id_idx].clone()
     }
 }
