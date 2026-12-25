@@ -116,6 +116,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         pin_view.transform_data_to_buffer(&mut panel_buffer);
                                     }
                                 }
+                            },
+                            frontend::PanelChange::Close => {
+                                // LATER_TODO: if its PinView, we can kinda store the normalized pin id list then switch to PinList
+                                frontend.mode = 0;
+                                panel = None;
+                                render(&map, &mut frontend, &mut map_buffer, &mut data_pin_buffer, &mut pins)?;
                             }
                         }
                         frontend.render_buffer(panel_buffer.buffer.clone());

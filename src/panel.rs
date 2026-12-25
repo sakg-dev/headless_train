@@ -127,9 +127,6 @@ impl PinView {
         append_string(format!("Scheduled Departure: {}", data.scheduled_dep.clone().unwrap_or("unavailable".to_string())), &mut panel_buffer, &mut line, &mut col, bb, None);
 
         append_string(format!("Last Updated: {}", data.last_updated.clone().unwrap_or("unavailable".to_string())), &mut panel_buffer, &mut line, &mut col, bb, None);
-
-        // dbg!(&self.pin_data);
-        // panic!();
     }
 }
 

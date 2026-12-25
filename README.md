@@ -11,9 +11,9 @@ A terminal based, interactive map that fetches train open data and show them as 
     - [x] Render
     - [x] Add controls
 - [x] Structured Code
-- [ ] Live Train data
-    - [ ] Have a unified way from multiple source for multiple countries
-    - [ ] show as points in the buffer
-    - [ ] make it searchable and visually good
-    - [ ] when clicks, open a side panel with info and closes when esc
+- [x] Live Train data
+    - [x] Have a unified way from multiple source for multiple countries
+    - [x] show as points in the buffer
+    - [x] make it searchable and visually good
+    - [x] when clicks, open a side panel with info and closes when esc
 - [ ] Optimization

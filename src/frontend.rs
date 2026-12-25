@@ -43,7 +43,8 @@ pub enum PinChange {
 
 pub enum PanelChange {
     Move(PanelMove),
-    SelectPin
+    SelectPin,
+    Close
 }
 
 pub enum PanelMove {
@@ -101,6 +102,7 @@ impl Frontend {
                         KeyCode::Down  | KeyCode::Char('j') => Action::Change(Change::Panel(PanelChange::Move(PanelMove::Down))),
 
                         KeyCode::Enter => Action::Change(Change::Panel(PanelChange::SelectPin)),
+                        KeyCode::Esc   => Action::Change(Change::Panel(PanelChange::Close)),
 
                         KeyCode::Char('q') => Action::Quit,
 
