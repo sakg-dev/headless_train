@@ -16,7 +16,8 @@ pub struct Frontend {
     pub height: u16,
     pub columns: u16,
     pub rows: u16,
-    pub stdout: Stdout
+    pub stdout: Stdout,
+    pub mode: u32
 }
 
 pub enum Action {
@@ -35,7 +36,8 @@ pub enum MouseChange {
 }
 
 pub enum PinChange {
-    HoveredPin(String)
+    HoveredPin(String),
+    SelectedPin
 }
 
 impl Frontend {
@@ -47,7 +49,8 @@ impl Frontend {
             height: height,
             columns: columns,
             rows: rows,
-            stdout: stdout
+            stdout: stdout,
+            mode: 0
         }
     }
 
@@ -60,22 +63,32 @@ impl Frontend {
     pub fn on_event(&self, max_zoom: u32, map: &map::Map, pins: &pins::Pins) -> Action {
         let move_by = ((max_zoom + 1) - map.zoom) as f32 / 5.0;
         match poll(Duration::from_millis(100)) {
-            Ok(_) => match read().unwrap() {
-                Event::Key(event) => match event.code {
-                    KeyCode::Up    | KeyCode::Char('k') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat + move_by, map.lon)))),
-                    KeyCode::Down  | KeyCode::Char('j') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat - move_by, map.lon)))),
-                    KeyCode::Left  | KeyCode::Char('h') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat, map.lon - move_by)))),
-                    KeyCode::Right | KeyCode::Char('l') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat, map.lon + move_by)))),
-                    KeyCode::Char('a')                  => Action::Change(Change::Mouse(MouseChange::Zoom(map.zoom + 1))),
-                    KeyCode::Char('z')                  => Action::Change(Change::Mouse(MouseChange::Zoom(map.zoom - 1))),
+            Ok(_) => match self.mode {
+                0 => match read().unwrap() {
+                    Event::Key(event) => match event.code {
+                        KeyCode::Up    | KeyCode::Char('k') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat + move_by, map.lon)))),
+                        KeyCode::Down  | KeyCode::Char('j') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat - move_by, map.lon)))),
+                        KeyCode::Left  | KeyCode::Char('h') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat, map.lon - move_by)))),
+                        KeyCode::Right | KeyCode::Char('l') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat, map.lon + move_by)))),
+                        KeyCode::Char('a')                  => Action::Change(Change::Mouse(MouseChange::Zoom(map.zoom + 1))),
+                        KeyCode::Char('z')                  => Action::Change(Change::Mouse(MouseChange::Zoom(map.zoom - 1))),
 
-                    KeyCode::Tab => Action::Change(Change::Pin(PinChange::HoveredPin(pins.increament_hovered_pin_id()))),
+                        KeyCode::Tab   => Action::Change(Change::Pin(PinChange::HoveredPin(pins.increament_hovered_pin_id()))),
+                        KeyCode::Enter => if pins.hovered_pin_id.is_some() { 
+                            // val not needed as pin knows it through hovered_pin_id
+                            Action::Change(Change::Pin(PinChange::SelectedPin)) 
+                        } else { Action::None },
 
-                    KeyCode::Char('q') => Action::Quit,
+                        KeyCode::Char('q') => Action::Quit,
+                        _ => Action::None
+                    },
                     _ => Action::None
-                }
+                },
+                1 => match read().unwrap() {
+                    _ => panic!()
+                },
                 _ => Action::None
-            },
+            }
             _ => Action::None
         }
     }

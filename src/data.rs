@@ -8,7 +8,7 @@ pub struct Stats {
     pub delayed: u32
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Train {
     pub id: String,
     pub to: String,

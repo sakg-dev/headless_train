@@ -5,6 +5,7 @@ mod map;
 mod data;
 mod braille;
 mod pins;
+mod panel;
 mod config; use config::*;
 
 fn render(map: &map::Map, frontend: &mut frontend::Frontend, mut map_buffer: &mut buffer::Buffer, mut data_pin_buffer: &mut buffer::Buffer, pins: &mut pins::Pins) -> Result<(), Box<dyn std::error::Error>> {
@@ -40,8 +41,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut pins = pins::Pins::new(data);
 
-    let mut map_buffer  = buffer::Buffer::new();
+    let mut panel:Option<panel::Panel> = None;
+
+    let mut map_buffer      = buffer::Buffer::new();
     let mut data_pin_buffer = buffer::Buffer::new();
+
+    let mut panel_buffer    = buffer::Buffer::new();
 
     render(&map, &mut frontend, &mut map_buffer, &mut data_pin_buffer, &mut pins)?; // first render
 
@@ -49,18 +54,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let action = frontend.on_event(MAX_ZOOM, &map, &pins);
         match action {
             frontend::Action::Change(change) => {
-                if let frontend::Change::Mouse(m_change) = change {
-                    match m_change {
-                        frontend::MouseChange::Coord(coord) => { map.lat = coord.0; map.lon = coord.1 },
-                        frontend::MouseChange::Zoom(zoom)   => { if zoom <= MAX_ZOOM { map.zoom = zoom }} // else max zoom reached
-                    }
-                    frontend.recalculate_window_size();
-                    render(&map, &mut frontend, &mut map_buffer, &mut data_pin_buffer, &mut pins)?;
-                } else if let frontend::Change::Pin(p_change) = change {
-                    if let frontend::PinChange::HoveredPin(hp_id) = p_change {
-                        pins.hovered_pin_id = Some(hp_id);
+                match change {
+                    frontend::Change::Mouse(m_change) => {
+                        match m_change {
+                            frontend::MouseChange::Coord(coord) => { map.lat = coord.0; map.lon = coord.1 },
+                            frontend::MouseChange::Zoom(zoom)   => { if zoom <= MAX_ZOOM { map.zoom = zoom }} // else max zoom reached
+                        }
+                        frontend.recalculate_window_size();
                         render(&map, &mut frontend, &mut map_buffer, &mut data_pin_buffer, &mut pins)?;
-                    };
+                    },
+                    frontend::Change::Pin(p_change) => {
+                        match p_change {
+                            frontend::PinChange::HoveredPin(hp_id) => {
+                                pins.hovered_pin_id = Some(hp_id);
+                                render(&map, &mut frontend, &mut map_buffer, &mut data_pin_buffer, &mut pins)?;
+                            },
+                            frontend::PinChange::SelectedPin       => {
+                                frontend.mode = 1;
+                                let (_, normalized_pin_ids) = pins.visible_data_pins.iter().find(|(_, ids)|ids.contains(&pins.hovered_pin_id.as_ref().unwrap())).unwrap();
+                                let pin_datas = pins.get_pin_data(normalized_pin_ids.to_vec());
+                                panel = Some(panel::Panel::PinList(panel::PinList::new(pin_datas)));
+                                if let panel::Panel::PinList(pin_list) = panel.unwrap() {
+                                    pin_list.transform_list_to_buffer(&mut panel_buffer);
+                                    frontend.render_buffer(panel_buffer.buffer.clone());
+                                    frontend.flush();
+                                }
+                            }
+                        }
+                    }
                 }
             },
             frontend::Action::Quit => break,

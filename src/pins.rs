@@ -87,4 +87,13 @@ impl Pins {
         // if hovered_pin_id_idx != 0 { panic!("{}", hovered_pin_id_idx) }
         self.visible_normalized_lead_pins_id[hovered_pin_id_idx].clone()
     }
+
+    pub fn get_pin_data(&self, ids: Vec<String>) -> Vec<data::Train> {
+        let mut pin_datas = vec!();
+        for id in ids {
+            let data = self.data.trains.iter().find(|td|td.id==id).unwrap();
+            pin_datas.push(data.clone());
+        }
+        pin_datas
+    }
 }
