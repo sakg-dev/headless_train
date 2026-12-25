@@ -84,27 +84,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     },
                     frontend::Change::Panel(pnl_change) => {
-                        if let panel::Panel::PinList(pin_list) = panel.as_mut().unwrap() {
-                            pin_list.hovered_pin_idx = match pnl_change {
-                                frontend::PanelChange::Up   => {
-                                    if pin_list.hovered_pin_idx == 0 {
-                                        (pin_list.normalized_pin_datas.len() - 1) as u32
-                                    } else {
-                                        pin_list.hovered_pin_idx - 1
-                                    }
-                                },
-                                frontend::PanelChange::Down => {
-                                    if pin_list.hovered_pin_idx == (pin_list.normalized_pin_datas.len() - 1) as u32 {
-                                        0
-                                    } else {
-                                        pin_list.hovered_pin_idx + 1
+                        match pnl_change {
+                            frontend::PanelChange::Move(direction) => {
+                                if let panel::Panel::PinList(pin_list) = panel.as_mut().unwrap() {
+                                    pin_list.hovered_pin_idx = match direction {
+                                        frontend::PanelMove::Up   => {
+                                            if pin_list.hovered_pin_idx == 0 {
+                                                (pin_list.normalized_pin_datas.len() - 1) as u32
+                                            } else {
+                                                pin_list.hovered_pin_idx - 1
+                                            }
+                                        },
+                                        frontend::PanelMove::Down => {
+                                            if pin_list.hovered_pin_idx == (pin_list.normalized_pin_datas.len() - 1) as u32 {
+                                                0
+                                            } else {
+                                                pin_list.hovered_pin_idx + 1
+                                            }
+                                        }
+                                    };
+                                    pin_list.transform_list_to_buffer(&mut panel_buffer);
+                                }
+                            },
+                            frontend::PanelChange::SelectPin => {
+                                let pin_data = if let panel::Panel::PinList(pin_list) = panel.as_ref().unwrap() {
+                                    Some(pin_list.normalized_pin_datas[pin_list.hovered_pin_idx as usize].clone())
+                                } else { None };
+                                if let Some(pin_data) = pin_data {
+                                    panel = Some(panel::Panel::PinView(panel::PinView::new(pin_data, ((70, 0), (100, 100)), frontend.columns, frontend.rows)));
+                                    if let panel::Panel::PinView(pin_view) = panel.as_ref().unwrap() {
+                                        pin_view.transform_data_to_buffer(&mut panel_buffer);
                                     }
                                 }
-                            };
-                            pin_list.transform_list_to_buffer(&mut panel_buffer);
-                            frontend.render_buffer(panel_buffer.buffer.clone());
-                            frontend.flush();
+                            }
                         }
+                        frontend.render_buffer(panel_buffer.buffer.clone());
+                        frontend.flush();
+                        panel_buffer.clear();
                     }
                 }
             },

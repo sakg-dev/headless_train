@@ -2,7 +2,7 @@ use crate::{ buffer, data };
 
 pub enum Panel {
     PinList(PinList),
-    PinView
+    PinView(PinView)
 }
 
 pub struct PinList {
@@ -45,6 +45,59 @@ impl PinList {
             append_string(format!("{from} <{}> {to}", "-".repeat((bb.1.0 - bb.0.0 - 2 - from.len() as u32 - to.len() as u32 - 4) as usize)), &mut panel_buffer, &mut line, &mut col, bb, bg);
             append_string(format!("{}", "-".repeat((bb.1.0 - bb.0.0 - 2) as usize)), &mut panel_buffer, &mut line, &mut col, bb, None);
         }
+    }
+}
+
+pub struct PinView {
+    pub pin_data: data::Train,
+    pub bb: ((u32, u32), (u32, u32))
+}
+
+impl PinView {
+    pub fn new(pin_data: data::Train, bb: ((u32, u32), (u32, u32)), columns: u16, rows: u16) -> Self {
+        let bb = (
+            (
+                ((bb.0.0 as f32/100.0)*columns as f32) as u32,
+                ((bb.0.1 as f32/100.0)*rows as f32) as u32
+            ),
+            (
+                ((bb.1.0 as f32/100.0)*columns as f32) as u32,
+                ((bb.1.1 as f32/100.0)*rows as f32) as u32
+            )
+        );
+
+        PinView {
+            pin_data: pin_data,
+            bb: bb,
+        }
+    }
+
+    pub fn transform_data_to_buffer(&self, mut panel_buffer: &mut buffer::Buffer) {
+        let bb = self.bb;
+
+        draw_border(bb, &mut panel_buffer);
+
+        let mut line = 1;
+        let mut col  = 1;
+
+        // train_code           status (also delay status)
+        // name
+        //
+        // From   ---------->   To
+        //
+        // Delay                Direction
+        // Next_station         platform
+        //
+        // Latitude, Longitude
+        //
+        // Country
+        // Train Id
+        // Scheduled_departure
+        // Last_updated
+
+
+        // dbg!(&self.pin_data);
+        // panic!();
     }
 }
 

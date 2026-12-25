@@ -42,6 +42,11 @@ pub enum PinChange {
 }
 
 pub enum PanelChange {
+    Move(PanelMove),
+    SelectPin
+}
+
+pub enum PanelMove {
     Up,
     Down
 }
@@ -92,8 +97,10 @@ impl Frontend {
                 },
                 1 => match read().unwrap() {
                     Event::Key(event) => match event.code {
-                        KeyCode::Up    | KeyCode::Char('k') => Action::Change(Change::Panel(PanelChange::Up)),
-                        KeyCode::Down  | KeyCode::Char('j') => Action::Change(Change::Panel(PanelChange::Down)),
+                        KeyCode::Up    | KeyCode::Char('k') => Action::Change(Change::Panel(PanelChange::Move(PanelMove::Up))),
+                        KeyCode::Down  | KeyCode::Char('j') => Action::Change(Change::Panel(PanelChange::Move(PanelMove::Down))),
+
+                        KeyCode::Enter => Action::Change(Change::Panel(PanelChange::SelectPin)),
 
                         KeyCode::Char('q') => Action::Quit,
 
