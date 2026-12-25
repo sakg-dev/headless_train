@@ -73,7 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 frontend.mode = 1;
                                 let (_, normalized_pin_ids) = pins.visible_data_pins.iter().find(|(_, ids)|ids.contains(&pins.hovered_pin_id.as_ref().unwrap())).unwrap();
                                 let pin_datas = pins.get_pin_data(normalized_pin_ids.to_vec());
-                                panel = Some(panel::Panel::PinList(panel::PinList::new(pin_datas)));
+                                panel = Some(panel::Panel::PinList(panel::PinList::new(pin_datas, ((70, 0), (100, 100)), frontend.columns, frontend.rows)));
                                 if let panel::Panel::PinList(pin_list) = panel.unwrap() {
                                     pin_list.transform_list_to_buffer(&mut panel_buffer);
                                     frontend.render_buffer(panel_buffer.buffer.clone());

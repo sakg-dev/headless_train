@@ -6,18 +6,77 @@ pub enum Panel {
 }
 
 pub struct PinList {
-    normalized_pin_datas: Vec<data::Train>
+    normalized_pin_datas: Vec<data::Train>,
+    bb: ((u32, u32), (u32, u32)) // (top_left, bottom_right)
 }
 
 impl PinList {
-    pub fn new(normalized_pin_datas: Vec<data::Train>) -> Self {
+    pub fn new(normalized_pin_datas: Vec<data::Train>, bb: ((u32, u32), (u32, u32)), columns: u16, rows: u16) -> Self {
+        // bb is in %, cnvrt to rows and cols
+        let bb = (
+            (
+                ((bb.0.0 as f32/100.0)*columns as f32) as u32,
+                ((bb.0.1 as f32/100.0)*rows as f32) as u32
+            ),
+            (
+                ((bb.1.0 as f32/100.0)*columns as f32) as u32,
+                ((bb.1.1 as f32/100.0)*rows as f32) as u32
+            ),
+        );
         PinList {
-            normalized_pin_datas: normalized_pin_datas
+            normalized_pin_datas: normalized_pin_datas,
+            bb: bb
         }
     }
 
-    pub fn transform_list_to_buffer(&self, panel_buffer: &mut buffer::Buffer) {
-        // render borders
+    pub fn transform_list_to_buffer(&self, mut panel_buffer: &mut buffer::Buffer) {
+        let bb = self.bb;
+
+        draw_border(bb, &mut panel_buffer);
+
         // render each pin
+        let mut line = 1;
+        let mut col  = 1;
+
+        for pin_data in &self.normalized_pin_datas {
+            let data::Train { name, to, from, .. } = pin_data;
+            // name bold
+            // from <------> to
+
+            append_string(name.to_string(), &mut panel_buffer, &mut line, &mut col, bb);
+            append_string(format!("{from} <{}> {to}", "-".repeat((bb.1.0 - bb.0.0 - 2 - from.len() as u32 - to.len() as u32 - 4) as usize)), &mut panel_buffer, &mut line, &mut col, bb);
+            append_string(format!("{}", "-".repeat((bb.1.0 - bb.0.0 - 2) as usize)), &mut panel_buffer, &mut line, &mut col, bb);
+        }
+    }
+}
+
+fn append_string(val: String, panel_buffer: &mut buffer::Buffer, line: &mut u32, col: &mut u32, bb: ((u32, u32), (u32, u32))) {
+    for char_byte in val.as_bytes() {
+        panel_buffer.append(*char_byte as char, ((bb.0.0 + *col), (bb.0.1 + *line)), None);
+        *col += 1;
+    }
+    *line += 1;
+    *col = 1;
+}
+
+fn draw_border(bb: ((u32, u32), (u32, u32)), panel_buffer: &mut buffer::Buffer) {
+    for y in bb.0.1..bb.1.1 + 1 {
+        for x in bb.0.0..bb.1.0 + 1 {
+            if x == bb.0.0 && y == bb.0.1 {
+                panel_buffer.append('╔', (x, y), None);
+            } else if x == bb.1.0 && y == bb.0.1 {
+                panel_buffer.append('╗', (x, y), None);
+            } else if x == bb.0.0 && y == bb.1.1 {
+                panel_buffer.append('╚', (x, y), None);
+            } else if x == bb.1.0 && y == bb.1.1 {
+                panel_buffer.append('╝', (x, y), None);
+            } else if x == bb.0.0 || x == bb.1.0 {
+                panel_buffer.append('║', (x, y), None);
+            } else if y == bb.0.1 || y == bb.1.1 {
+                panel_buffer.append('═', (x, y), None);
+            } else {
+                panel_buffer.append(' ', (x, y), None);
+            }
+        }
     }
 }
