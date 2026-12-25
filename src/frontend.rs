@@ -26,11 +26,12 @@ pub enum Action {
     None
 }
 pub enum Change {
-    Mouse(MouseChange),
-    Pin(PinChange)
+    Map(MapChange),
+    Pin(PinChange),
+    Panel(PanelChange)
 }
 
-pub enum MouseChange {
+pub enum MapChange {
     Coord((f32, f32)),
     Zoom(u32)
 }
@@ -38,6 +39,11 @@ pub enum MouseChange {
 pub enum PinChange {
     HoveredPin(String),
     SelectedPin
+}
+
+pub enum PanelChange {
+    Up,
+    Down
 }
 
 impl Frontend {
@@ -66,12 +72,12 @@ impl Frontend {
             Ok(_) => match self.mode {
                 0 => match read().unwrap() {
                     Event::Key(event) => match event.code {
-                        KeyCode::Up    | KeyCode::Char('k') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat + move_by, map.lon)))),
-                        KeyCode::Down  | KeyCode::Char('j') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat - move_by, map.lon)))),
-                        KeyCode::Left  | KeyCode::Char('h') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat, map.lon - move_by)))),
-                        KeyCode::Right | KeyCode::Char('l') => Action::Change(Change::Mouse(MouseChange::Coord((map.lat, map.lon + move_by)))),
-                        KeyCode::Char('a')                  => Action::Change(Change::Mouse(MouseChange::Zoom(map.zoom + 1))),
-                        KeyCode::Char('z')                  => Action::Change(Change::Mouse(MouseChange::Zoom(map.zoom - 1))),
+                        KeyCode::Up    | KeyCode::Char('k') => Action::Change(Change::Map(MapChange::Coord((map.lat + move_by, map.lon)))),
+                        KeyCode::Down  | KeyCode::Char('j') => Action::Change(Change::Map(MapChange::Coord((map.lat - move_by, map.lon)))),
+                        KeyCode::Left  | KeyCode::Char('h') => Action::Change(Change::Map(MapChange::Coord((map.lat, map.lon - move_by)))),
+                        KeyCode::Right | KeyCode::Char('l') => Action::Change(Change::Map(MapChange::Coord((map.lat, map.lon + move_by)))),
+                        KeyCode::Char('a')                  => Action::Change(Change::Map(MapChange::Zoom(map.zoom + 1))),
+                        KeyCode::Char('z')                  => Action::Change(Change::Map(MapChange::Zoom(map.zoom - 1))),
 
                         KeyCode::Tab   => Action::Change(Change::Pin(PinChange::HoveredPin(pins.increament_hovered_pin_id()))),
                         KeyCode::Enter => if pins.hovered_pin_id.is_some() { 
@@ -85,7 +91,15 @@ impl Frontend {
                     _ => Action::None
                 },
                 1 => match read().unwrap() {
-                    _ => panic!()
+                    Event::Key(event) => match event.code {
+                        KeyCode::Up    | KeyCode::Char('k') => Action::Change(Change::Panel(PanelChange::Up)),
+                        KeyCode::Down  | KeyCode::Char('j') => Action::Change(Change::Panel(PanelChange::Down)),
+
+                        KeyCode::Char('q') => Action::Quit,
+
+                        _ => Action::None
+                    },
+                    _ => Action::None
                 },
                 _ => Action::None
             }

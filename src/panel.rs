@@ -6,8 +6,9 @@ pub enum Panel {
 }
 
 pub struct PinList {
-    normalized_pin_datas: Vec<data::Train>,
-    bb: ((u32, u32), (u32, u32)) // (top_left, bottom_right)
+    pub normalized_pin_datas: Vec<data::Train>,
+    pub bb: ((u32, u32), (u32, u32)), // (top_left, bottom_right)
+    pub hovered_pin_idx: u32
 }
 
 impl PinList {
@@ -25,7 +26,8 @@ impl PinList {
         );
         PinList {
             normalized_pin_datas: normalized_pin_datas,
-            bb: bb
+            bb: bb,
+            hovered_pin_idx: 0
         }
     }
 
@@ -34,25 +36,26 @@ impl PinList {
 
         draw_border(bb, &mut panel_buffer);
 
-        // render each pin
         let mut line = 1;
         let mut col  = 1;
-
-        for pin_data in &self.normalized_pin_datas {
+        for (idx, pin_data) in self.normalized_pin_datas.iter().enumerate() {
             let data::Train { name, to, from, .. } = pin_data;
-            // name bold
-            // from <------> to
-
-            append_string(name.to_string(), &mut panel_buffer, &mut line, &mut col, bb);
-            append_string(format!("{from} <{}> {to}", "-".repeat((bb.1.0 - bb.0.0 - 2 - from.len() as u32 - to.len() as u32 - 4) as usize)), &mut panel_buffer, &mut line, &mut col, bb);
-            append_string(format!("{}", "-".repeat((bb.1.0 - bb.0.0 - 2) as usize)), &mut panel_buffer, &mut line, &mut col, bb);
+            let bg = if self.hovered_pin_idx == idx as u32 { Some((255, 255, 0)) } else { None };
+            append_string(name.to_string(), &mut panel_buffer, &mut line, &mut col, bb, bg);
+            append_string(format!("{from} <{}> {to}", "-".repeat((bb.1.0 - bb.0.0 - 2 - from.len() as u32 - to.len() as u32 - 4) as usize)), &mut panel_buffer, &mut line, &mut col, bb, bg);
+            append_string(format!("{}", "-".repeat((bb.1.0 - bb.0.0 - 2) as usize)), &mut panel_buffer, &mut line, &mut col, bb, None);
         }
     }
 }
 
-fn append_string(val: String, panel_buffer: &mut buffer::Buffer, line: &mut u32, col: &mut u32, bb: ((u32, u32), (u32, u32))) {
+fn append_string(val: String, panel_buffer: &mut buffer::Buffer, line: &mut u32, col: &mut u32, bb: ((u32, u32), (u32, u32)), bg: Option<(u8, u8, u8)>) {
     for char_byte in val.as_bytes() {
-        panel_buffer.append(*char_byte as char, ((bb.0.0 + *col), (bb.0.1 + *line)), None);
+        panel_buffer.append(*char_byte as char, ((bb.0.0 + *col), (bb.0.1 + *line)), bg);
+        *col += 1;
+    }
+    // leftover space of line when string finishes - required to append for getting the bg
+    for space in 0..(bb.1.0-bb.0.0 - *col - 1) {
+        panel_buffer.append(' ', ((bb.0.0 + *col), (bb.0.1 + *line)), bg);
         *col += 1;
     }
     *line += 1;
