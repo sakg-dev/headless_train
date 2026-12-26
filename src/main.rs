@@ -58,7 +58,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     frontend::Change::Map(m_change) => {
                         match m_change {
                             frontend::MapChange::Coord(coord) => { map.lat = coord.0; map.lon = coord.1 },
-                            frontend::MapChange::Zoom(zoom)   => { if zoom <= MAX_ZOOM { map.zoom = zoom }} // else max zoom reached
+                            frontend::MapChange::Zoom(zoom)   => { if zoom <= MAX_ZOOM && zoom >= 0 { map.zoom = zoom }} // else min or max zoom crossed
                         }
                         frontend.recalculate_window_size();
                         render(&map, &mut frontend, &mut map_buffer, &mut data_pin_buffer, &mut pins)?;
@@ -70,15 +70,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 render(&map, &mut frontend, &mut map_buffer, &mut data_pin_buffer, &mut pins)?;
                             },
                             frontend::PinChange::SelectedPin       => {
-                                frontend.mode = 1;
-                                let (_, normalized_pin_ids) = pins.visible_data_pins.iter().find(|(_, ids)|ids.contains(&pins.hovered_pin_id.as_ref().unwrap())).unwrap();
-                                let pin_datas = pins.get_pin_data(normalized_pin_ids.to_vec());
-                                panel = Some(panel::Panel::PinList(panel::PinList::new(pin_datas, ((70, 0), (100, 100)), frontend.columns, frontend.rows)));
-                                if let panel::Panel::PinList(pin_list) = panel.as_ref().unwrap() {
-                                    pin_list.transform_list_to_buffer(&mut panel_buffer);
-                                    frontend.render_buffer(panel_buffer.buffer.clone());
-                                    frontend.flush();
-                                    panel_buffer.clear();
+                                if let Some((_, normalized_pin_ids)) = pins.visible_data_pins.iter().find(|(_, ids)|ids.contains(&pins.hovered_pin_id.as_ref().unwrap())) {
+                                    frontend.mode = 1;
+                                    let pin_datas = pins.get_pin_data(normalized_pin_ids.to_vec());
+                                    panel = Some(panel::Panel::PinList(panel::PinList::new(pin_datas, ((70, 0), (100, 100)), frontend.columns, frontend.rows)));
+                                    if let panel::Panel::PinList(pin_list) = panel.as_ref().unwrap() {
+                                        pin_list.transform_list_to_buffer(&mut panel_buffer);
+                                        frontend.render_buffer(panel_buffer.buffer.clone());
+                                        frontend.flush();
+                                        panel_buffer.clear();
+                                    }
                                 }
                             }
                         }
@@ -86,7 +87,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     frontend::Change::Panel(pnl_change) => {
                         match pnl_change {
                             frontend::PanelChange::Move(direction) => {
-                                if let panel::Panel::PinList(pin_list) = panel.as_mut().unwrap() {
+                                if panel.is_some() && let panel::Panel::PinList(pin_list) = panel.as_mut().unwrap() {
                                     pin_list.hovered_pin_idx = match direction {
                                         frontend::PanelMove::Up   => {
                                             if pin_list.hovered_pin_idx == 0 {
@@ -107,7 +108,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 }
                             },
                             frontend::PanelChange::SelectPin => {
-                                let pin_data = if let panel::Panel::PinList(pin_list) = panel.as_ref().unwrap() {
+                                let pin_data = if panel.is_some() && let panel::Panel::PinList(pin_list) = panel.as_ref().unwrap() {
                                     Some(pin_list.normalized_pin_datas[pin_list.hovered_pin_idx as usize].clone())
                                 } else { None };
                                 if let Some(pin_data) = pin_data {

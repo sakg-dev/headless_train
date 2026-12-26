@@ -83,13 +83,10 @@ impl Frontend {
                         KeyCode::Left  | KeyCode::Char('h') => Action::Change(Change::Map(MapChange::Coord((map.lat, map.lon - move_by)))),
                         KeyCode::Right | KeyCode::Char('l') => Action::Change(Change::Map(MapChange::Coord((map.lat, map.lon + move_by)))),
                         KeyCode::Char('a')                  => Action::Change(Change::Map(MapChange::Zoom(map.zoom + 1))),
-                        KeyCode::Char('z')                  => Action::Change(Change::Map(MapChange::Zoom(map.zoom - 1))),
+                        KeyCode::Char('z')                  => if map.zoom > 0 { Action::Change(Change::Map(MapChange::Zoom(map.zoom - 1))) } else { Action::None },
 
-                        KeyCode::Tab   => Action::Change(Change::Pin(PinChange::HoveredPin(pins.increament_hovered_pin_id()))),
-                        KeyCode::Enter => if pins.hovered_pin_id.is_some() { 
-                            // val not needed as pin knows it through hovered_pin_id
-                            Action::Change(Change::Pin(PinChange::SelectedPin)) 
-                        } else { Action::None },
+                        KeyCode::Tab   => if pins.visible_normalized_lead_pins_id.len() > 0 { Action::Change(Change::Pin(PinChange::HoveredPin(pins.increament_hovered_pin_id())))} else { Action::None },
+                        KeyCode::Enter => if pins.hovered_pin_id.is_some() { Action::Change(Change::Pin(PinChange::SelectedPin)) } else { Action::None },
 
                         KeyCode::Char('q') => Action::Quit,
                         _ => Action::None

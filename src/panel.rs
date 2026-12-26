@@ -110,7 +110,7 @@ impl PinView {
         let delay = format!("{}m", data.delay);
         append_string(format!("Delay: {}{}Direction: {}", delay, " ".repeat((bb.1.0 - bb.0.0 - 2 - data.direction.len() as u32 - delay.len() as u32 - 18) as usize), data.direction), &mut panel_buffer, &mut line, &mut col, bb, None);
 
-        let next_station = data.next_station.clone().unwrap_or("unavailable".to_string());
+        let next_station = data.next_station.clone().unwrap_or("unavailableosgjsjorgnsljnljoo".to_string());
         let platform = data.platform.clone().unwrap_or("unavailable".to_string());
         append_string(format!("Next Station: {}{}Platform: {}", next_station, " ".repeat((bb.1.0 - bb.0.0 - 2 - next_station.len() as u32 - platform.len() as u32 - 24) as usize), platform), &mut panel_buffer, &mut line, &mut col, bb, None);
 
