@@ -41,7 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut pins = pins::Pins::new(data);
 
-    let mut panel:Option<panel::Panel> = None;
+    let mut panel:Option<panel::Panel> = None; // TODO: give a side progress bar and let go down when y overflows | keep width dynamic according to the max size of stuff put inside(can keep a min tho)
 
     let mut map_buffer      = buffer::Buffer::new();
     let mut data_pin_buffer = buffer::Buffer::new();
@@ -58,7 +58,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     frontend::Change::Map(m_change) => {
                         match m_change {
                             frontend::MapChange::Coord(coord) => { map.lat = coord.0; map.lon = coord.1 },
-                            frontend::MapChange::Zoom(zoom)   => { if zoom <= MAX_ZOOM && zoom >= 0 { map.zoom = zoom }} // else min or max zoom crossed
+                            frontend::MapChange::Zoom(zoom)   => { if zoom <= MAX_ZOOM { map.zoom = zoom }} // else max zoom crossed
                         }
                         frontend.recalculate_window_size();
                         render(&map, &mut frontend, &mut map_buffer, &mut data_pin_buffer, &mut pins)?;
