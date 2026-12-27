@@ -36,9 +36,28 @@ impl PinList {
 
         draw_border(bb, &mut panel_buffer);
 
+        let space_taken_by_each_pin = 3;
+        let total_space = bb.1.1 - bb.0.1 - 2;
+
+        let non_overflowing_normalized_pin_datas = if self.normalized_pin_datas.len() as u32 * space_taken_by_each_pin <= total_space { // if not overflowing
+            self.normalized_pin_datas.clone()
+        } else {
+            self.normalized_pin_datas.iter().enumerate().filter(|(idx, _)| {
+                if *idx as u32 <= total_space/space_taken_by_each_pin && self.hovered_pin_idx < (total_space/space_taken_by_each_pin) { // first lines
+                    true
+                } else {
+                    if self.hovered_pin_idx > (total_space/space_taken_by_each_pin) && *idx as u32 >= self.hovered_pin_idx - (total_space/space_taken_by_each_pin) && *idx as u32 <= self.hovered_pin_idx {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }).map(|(_, pin_data)| pin_data.clone()).collect::<Vec<_>>()
+        };
+
         let mut line = 1;
         let mut col  = 1;
-        for (idx, pin_data) in self.normalized_pin_datas.iter().enumerate() {
+        for (idx, pin_data) in non_overflowing_normalized_pin_datas.iter().enumerate() {
             let data::Train { name, to, from, .. } = pin_data;
             let bg = if self.hovered_pin_idx == idx as u32 { Some((255, 255, 0)) } else { None };
             append_string(name.to_string(), &mut panel_buffer, &mut line, &mut col, bb, bg);
