@@ -74,7 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     frontend.mode = 1;
                                     let pin_datas = pins.get_pin_data(normalized_pin_ids.to_vec());
                                     panel = Some(panel::Panel::PinList(panel::PinList::new(pin_datas, ((70, 0), (100, 100)), frontend.columns, frontend.rows)));
-                                    if let panel::Panel::PinList(pin_list) = panel.as_ref().unwrap() {
+                                    if let panel::Panel::PinList(pin_list) = panel.as_mut().unwrap() {
                                         pin_list.transform_list_to_buffer(&mut panel_buffer);
                                         frontend.render_buffer(panel_buffer.buffer.clone());
                                         frontend.flush();
@@ -88,6 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         match pnl_change {
                             frontend::PanelChange::Move(direction) => {
                                 if panel.is_some() && let panel::Panel::PinList(pin_list) = panel.as_mut().unwrap() {
+                                    pin_list.prev_hovered_pin_idx = pin_list.hovered_pin_idx;
                                     pin_list.hovered_pin_idx = match direction {
                                         frontend::PanelMove::Up   => {
                                             if pin_list.hovered_pin_idx == 0 {

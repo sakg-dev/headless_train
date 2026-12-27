@@ -8,7 +8,9 @@ pub enum Panel {
 pub struct PinList {
     pub normalized_pin_datas: Vec<data::Train>,
     pub bb: ((u32, u32), (u32, u32)), // (top_left, bottom_right)
-    pub hovered_pin_idx: u32
+    pub hovered_pin_idx: u32,
+    pub prev_hovered_pin_idx: u32,
+    pub list_start_pin_idx: u32
 }
 
 impl PinList {
@@ -24,14 +26,17 @@ impl PinList {
                 ((bb.1.1 as f32/100.0)*rows as f32) as u32
             ),
         );
+
         PinList {
             normalized_pin_datas: normalized_pin_datas,
             bb: bb,
-            hovered_pin_idx: 0
+            hovered_pin_idx: 0,
+            prev_hovered_pin_idx: 1,
+            list_start_pin_idx: 0
         }
     }
 
-    pub fn transform_list_to_buffer(&self, mut panel_buffer: &mut buffer::Buffer) {
+    pub fn transform_list_to_buffer(&mut self, mut panel_buffer: &mut buffer::Buffer) {
         let bb = self.bb;
 
         draw_border(bb, &mut panel_buffer);
@@ -42,16 +47,31 @@ impl PinList {
         let non_overflowing_normalized_pin_datas = if self.normalized_pin_datas.len() as u32 * space_taken_by_each_pin <= total_space { // if not overflowing
             self.normalized_pin_datas.clone()
         } else {
-            self.normalized_pin_datas.iter().enumerate().filter(|(idx, _)| {
-                if *idx as u32 <= total_space/space_taken_by_each_pin && self.hovered_pin_idx < (total_space/space_taken_by_each_pin) { // first lines
-                    true
-                } else {
-                    if self.hovered_pin_idx > (total_space/space_taken_by_each_pin) && *idx as u32 >= self.hovered_pin_idx - (total_space/space_taken_by_each_pin) && *idx as u32 <= self.hovered_pin_idx {
-                        true
-                    } else {
-                        false
+            let number_of_visible_pins = total_space/space_taken_by_each_pin;
+
+            if self.hovered_pin_idx < (total_space/space_taken_by_each_pin) { // hovered_pin is under first visible list
+
+            } else {
+                if self.prev_hovered_pin_idx < self.hovered_pin_idx { // moved down
+                    if self.list_start_pin_idx + number_of_visible_pins > self.hovered_pin_idx - 1 { // rlly moved down
+                        self.list_start_pin_idx += 1;
+                        self.hovered_pin_idx -= 1; // idk why but works
+                    } else {  } // was in somewhere middle
+                } else { // moved up
+                    // dbg!(self.list_start_pin_idx, self.hovered_pin_idx);
+                    // panic!();
+                    if self.list_start_pin_idx > self.hovered_pin_idx { // really moved up
+                        self.list_start_pin_idx -= 1;
+                    } else { // was in somewhere mid
                     }
                 }
+            }
+
+            self.normalized_pin_datas.iter().enumerate().filter(|(idx, _)| {
+                let idx = *idx as u32;
+                if idx <= (self.list_start_pin_idx + number_of_visible_pins) && idx >= self.list_start_pin_idx {
+                    true
+                } else { false }
             }).map(|(_, pin_data)| pin_data.clone()).collect::<Vec<_>>()
         };
 

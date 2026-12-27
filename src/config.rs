@@ -1,6 +1,6 @@
 pub const INITIAL_LAT:f32 = 49.621750;
 pub const INITIAL_LON:f32 = 14.553021;
-pub const INITIAL_ZOOM:u32 = 7;
+pub const INITIAL_ZOOM:u32 = 0;
 pub const MAX_ZOOM:u32 = 11;
 
 pub const SOURCE:&str = "https://api.maptiler.com";
