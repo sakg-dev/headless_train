@@ -44,28 +44,31 @@ impl PinList {
         let space_taken_by_each_pin = 3;
         let total_space = bb.1.1 - bb.0.1 - 2;
 
+        let last_pin_idx = self.normalized_pin_datas.len() as u32 - 1;
+        let number_of_visible_pins = total_space/space_taken_by_each_pin;
+
         let non_overflowing_normalized_pin_datas = if self.normalized_pin_datas.len() as u32 * space_taken_by_each_pin <= total_space { // if not overflowing
             self.normalized_pin_datas.clone()
         } else {
-            let number_of_visible_pins = total_space/space_taken_by_each_pin;
-
-            if self.hovered_pin_idx < (total_space/space_taken_by_each_pin) { // hovered_pin is under first visible list
+            if self.hovered_pin_idx < number_of_visible_pins { // hovered_pin is under first visible list
+                // if self.hovered_pin_idx == 0 && last_pin_idx
                 if self.list_start_pin_idx != 0 && self.prev_hovered_pin_idx > self.hovered_pin_idx && self.list_start_pin_idx > self.hovered_pin_idx {
-                    self.list_start_pin_idx -= 1;
-                }
-            } else {
-                if self.prev_hovered_pin_idx < self.hovered_pin_idx { // moved down
-                    // let a = self.list_start_pin_idx+number_of_visible_pins;
-                    // dbg!(self.hovered_pin_idx , a);
-                    if self.list_start_pin_idx + number_of_visible_pins <= self.hovered_pin_idx { // rlly moved down
-                        self.list_start_pin_idx += 1;
-                    }
-                } else { // moved up
-                    if self.list_start_pin_idx > self.hovered_pin_idx { // really moved up
-                        // dbg!(self.list_start_pin_idx, self.hovered_pin_idx);
-                        // panic!();
+                    if self.hovered_pin_idx == 0 && self.prev_hovered_pin_idx == last_pin_idx {
+                        self.list_start_pin_idx = 0;
+                    } else {
                         self.list_start_pin_idx -= 1;
                     }
+                }
+            } else {
+                let scroll_down = self.prev_hovered_pin_idx < self.hovered_pin_idx; // scroll down or else up
+                if scroll_down && self.list_start_pin_idx + number_of_visible_pins <= self.hovered_pin_idx { // scroll down
+                    if self.hovered_pin_idx == last_pin_idx && self.prev_hovered_pin_idx == 0 {
+                        self.list_start_pin_idx = last_pin_idx - number_of_visible_pins + 1;
+                    } else {
+                        self.list_start_pin_idx += 1;
+                    }
+                } else if !scroll_down && self.list_start_pin_idx > self.hovered_pin_idx { // scroll up
+                    self.list_start_pin_idx -= 1;
                 }
             }
 
