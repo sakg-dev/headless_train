@@ -50,19 +50,21 @@ impl PinList {
             let number_of_visible_pins = total_space/space_taken_by_each_pin;
 
             if self.hovered_pin_idx < (total_space/space_taken_by_each_pin) { // hovered_pin is under first visible list
-
+                if self.list_start_pin_idx != 0 && self.prev_hovered_pin_idx > self.hovered_pin_idx && self.list_start_pin_idx > self.hovered_pin_idx {
+                    self.list_start_pin_idx -= 1;
+                }
             } else {
                 if self.prev_hovered_pin_idx < self.hovered_pin_idx { // moved down
-                    if self.list_start_pin_idx + number_of_visible_pins > self.hovered_pin_idx - 1 { // rlly moved down
+                    // let a = self.list_start_pin_idx+number_of_visible_pins;
+                    // dbg!(self.hovered_pin_idx , a);
+                    if self.list_start_pin_idx + number_of_visible_pins <= self.hovered_pin_idx { // rlly moved down
                         self.list_start_pin_idx += 1;
-                        self.hovered_pin_idx -= 1; // idk why but works
-                    } else {  } // was in somewhere middle
+                    }
                 } else { // moved up
-                    // dbg!(self.list_start_pin_idx, self.hovered_pin_idx);
-                    // panic!();
                     if self.list_start_pin_idx > self.hovered_pin_idx { // really moved up
+                        // dbg!(self.list_start_pin_idx, self.hovered_pin_idx);
+                        // panic!();
                         self.list_start_pin_idx -= 1;
-                    } else { // was in somewhere mid
                     }
                 }
             }
@@ -79,7 +81,7 @@ impl PinList {
         let mut col  = 1;
         for (idx, pin_data) in non_overflowing_normalized_pin_datas.iter().enumerate() {
             let data::Train { name, to, from, .. } = pin_data;
-            let bg = if self.hovered_pin_idx == idx as u32 { Some((255, 255, 0)) } else { None };
+            let bg = if self.hovered_pin_idx == idx as u32 + self.list_start_pin_idx { Some((255, 255, 0)) } else { None };
             append_string(name.to_string(), &mut panel_buffer, &mut line, &mut col, bb, bg);
             append_string(format!("{from} {}> {to}", "-".repeat((bb.1.0 - bb.0.0 - 2 - from.len() as u32 - to.len() as u32 - 3) as usize)), &mut panel_buffer, &mut line, &mut col, bb, bg);
             append_string(format!("{}", "-".repeat((bb.1.0 - bb.0.0 - 2) as usize)), &mut panel_buffer, &mut line, &mut col, bb, None);
